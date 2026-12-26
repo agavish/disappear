@@ -402,10 +402,24 @@ test('Live Regression: combo-list dumps get zero privacyEmail and are excluded f
     assert.equal(info.deleteUrl, '', `Must never generate deleteUrl for dump ${dump}`);
   }
 
-  // Year-suffixed & parent-company routing
+  // Year-suffixed & parent-company routing (verified contacts or portal-only — never guessed)
   assert.equal(enrichServiceInfo('Doordash-2026', 'doordash.com').privacyEmail, 'privacy@doordash.com');
-  assert.equal(enrichServiceInfo('Drizly', 'drizly.com').privacyEmail, 'privacy@uber.com');
+  assert.equal(enrichServiceInfo('Drizly', 'drizly.com').privacyEmail, '');
+  assert.match(enrichServiceInfo('Drizly', 'drizly.com').deleteUrl, /uber\.com/);
   assert.equal(enrichServiceInfo('StreetEasy', 'streeteasy.com').privacyEmail, 'privacy@zillowgroup.com');
+
+  // Zero-bounce guarantee: NEVER fabricate privacy@<unknown-domain>
+  const unknown = enrichServiceInfo('UnknownStartup', 'unknownstartup.example');
+  assert.equal(unknown.privacyEmail, '', 'Must NEVER fabricate unverified privacy@<domain> addresses');
+  assert.equal(unknown.privacyEmailVerified, false);
+  assert.equal(unknown.removalChannel, 'portal_only');
+
+  // Verified corrections for real-world bounced addresses
+  assert.equal(enrichServiceInfo('LuminPDF', 'luminpdf.com').privacyEmail, 'support@luminpdf.com');
+  assert.equal(enrichServiceInfo('Promo', 'promo.com').privacyEmail, 'support@promo.com');
+  assert.equal(enrichServiceInfo('Bonobos', 'bonobos.com').privacyEmail, '');
+  assert.equal(enrichServiceInfo('Radaris', 'radaris.com').privacyEmail, '');
+  assert.equal(enrichServiceInfo('Gravatar', 'gravatar.com').privacyEmail, '');
 
   // Deduplicate Twitter + Twitter-Scraped into single x.com entry
   const deduped = dedupeBreachesByDomain([
@@ -427,4 +441,5 @@ test('Live Regression: PERSONAL_WEBMAIL_DOMAINS blocks gmail/yahoo/outlook & OAu
   const oauthSrc = fs.readFileSync(path.join(ROOT, 'src/components/OAuthAuditPanel.jsx'), 'utf8');
   assert.ok(oauthSrc.includes('from:no-reply@accounts.google.com'), 'OAuth discovery query must scope to accounts.google.com');
 });
+
 

@@ -58,7 +58,9 @@ test('Directory: resolves all 12 DATA_BROKERS to valid HTTPS opt-out URLs & emai
     assert.equal(info.privacyEmail, broker.privacyEmail);
     assert.equal(info.deleteUrl, broker.deleteUrl);
     assert.match(info.deleteUrl, /^https:\/\//);
-    assert.match(info.privacyEmail, /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/);
+    if (info.privacyEmail) {
+      assert.match(info.privacyEmail, /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/);
+    }
   }
 });
 

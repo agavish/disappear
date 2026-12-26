@@ -72,9 +72,9 @@ export const DATA_BROKERS = [
     category: 'broker',
     severity: 'high',
     exposedData: ['Full Name', 'Email', 'Address', 'Employment', 'Social Links'],
-    deleteUrl: 'https://radaris.com/control/privacy',
-    privacyEmail: 'privacy@radaris.com',
-    description: 'Public records dossier builder compiling career, property, and contact information.',
+    deleteUrl: 'https://radaris.com/control-privacy',
+    privacyEmail: '',
+    description: 'Public records dossier builder (portal-only opt-out; no public privacy email).',
   },
   {
     id: 'lexisnexis',
@@ -128,7 +128,7 @@ export const DATA_BROKERS = [
     severity: 'medium',
     exposedData: ['Social Profiles', 'Usernames', 'Web Mentions', 'Location'],
     deleteUrl: 'https://www.peekyou.com/about/contact/optout/',
-    privacyEmail: 'privacy@peekyou.com',
+    privacyEmail: 'support@atlas.net',
     description: 'Web-crawling people search engine linking usernames, social accounts, and real names.',
   },
 ];
@@ -212,7 +212,8 @@ export const SERVICE_DIRECTORY = {
   gravatar: {
     domain: 'gravatar.com',
     deleteUrl: 'https://wordpress.com/me/account/close',
-    privacyEmail: 'privacylink@automattic.com',
+    privacyEmail: '',
+    note: 'Automattic / WordPress.com handles deletion via account portal.',
   },
   patreon: {
     domain: 'patreon.com',
@@ -331,8 +332,9 @@ export const SERVICE_DIRECTORY = {
   },
   underarmour: {
     domain: 'underarmour.com',
-    deleteUrl: 'https://account.underarmour.com/en-us/privacy',
-    privacyEmail: 'privacy@underarmour.com',
+    deleteUrl: 'https://privacy.underarmour.com/s/article/Privacy-Rights-Request-Form?language=en_US',
+    privacyEmail: '',
+    note: 'Handles deletion via Under Armour Privacy Rights Request Form.',
   },
   madisonsquaregardensports: {
     domain: 'msgsports.com',
@@ -341,8 +343,9 @@ export const SERVICE_DIRECTORY = {
   },
   parkmobile: {
     domain: 'parkmobile.io',
-    deleteUrl: 'https://parkmobile.io/privacy-policy/',
-    privacyEmail: 'privacy@parkmobile.io',
+    deleteUrl: 'https://privacyportal.onetrust.com/webform/27d9029b-6fdd-4c36-8971-2cf0c03cd05f/f7639b9a-0290-4916-b6b9-4088928e634e',
+    privacyEmail: 'legal@parkmobile.io',
+    note: 'Official OneTrust deletion webform & legal@parkmobile.io.',
   },
   myheritage: {
     domain: 'myheritage.com',
@@ -351,8 +354,9 @@ export const SERVICE_DIRECTORY = {
   },
   bonobos: {
     domain: 'bonobos.com',
-    deleteUrl: 'https://bonobos.com/privacy',
-    privacyEmail: 'privacy@bonobos.com',
+    deleteUrl: 'https://bonobos.com/pages/privacy-notice',
+    privacyEmail: '',
+    note: 'Portal-only via Bonobos Information Management Center (no privacy@ email).',
   },
   houzz: {
     domain: 'houzz.com',
@@ -362,28 +366,29 @@ export const SERVICE_DIRECTORY = {
   luminpdf: {
     domain: 'luminpdf.com',
     deleteUrl: 'https://www.luminpdf.com/privacy-policy/',
-    privacyEmail: 'privacy@luminpdf.com',
+    privacyEmail: 'support@luminpdf.com',
   },
   promo: {
     domain: 'promo.com',
     deleteUrl: 'https://promo.com/privacy-policy',
-    privacyEmail: 'privacy@promo.com',
+    privacyEmail: 'support@promo.com',
   },
   luxottica: {
     domain: 'luxottica.com',
     deleteUrl: 'https://www.essilorluxottica.com/en/privacy-notice/',
-    privacyEmail: 'privacy@luxottica.com',
+    privacyEmail: 'dpo@luxottica.com',
   },
   '8tracks': {
     domain: '8tracks.com',
     deleteUrl: 'https://8tracks.com/settings/account',
-    privacyEmail: 'privacy@8tracks.com',
+    privacyEmail: '',
+    note: 'Account deletion handled via 8tracks account settings.',
   },
   drizly: {
     domain: 'drizly.com',
-    deleteUrl: 'https://privacy.uber.com/privacy/home/',
-    privacyEmail: 'privacy@uber.com',
-    note: 'Shut down in 2024 — data requests handled by parent company Uber',
+    deleteUrl: 'https://help.uber.com/riders/article/submit-a-privacy-inquiry?nodeId=489292a2-27ce-42f5-9a47-d4dd017559fd',
+    privacyEmail: '',
+    note: 'Shut down in 2024 — Uber handles Drizly deletion requests via its web privacy portal only.',
   },
   streeteasy: {
     domain: 'streeteasy.com',
@@ -485,15 +490,19 @@ export function enrichServiceInfo(serviceName, rawDomain = '') {
       ? `https://${cleanDomain}/privacy`
       : `https://www.google.com/search?q=${encodeURIComponent(`"${serviceName}" delete account privacy request`)}`);
 
-  const privacyEmail =
-    matched?.privacyEmail || (cleanDomain ? `privacy@${cleanDomain}` : '');
+  // Never fabricate unverified `privacy@<domain>` addresses (causes bounces).
+  // Only return a privacyEmail when verified in the curated directory or via live privacy-page discovery.
+  const privacyEmail = matched?.privacyEmail || '';
+  const privacyEmailVerified = Boolean(privacyEmail);
 
   return {
     domain: cleanDomain,
     deleteUrl,
     privacyEmail,
+    privacyEmailVerified,
+    removalChannel: privacyEmailVerified ? 'email_and_portal' : 'portal_only',
     isComboList: false,
-    note: matched?.note || '',
+    note: matched?.note || (privacyEmailVerified ? '' : 'No verified privacy email on file — use the official removal portal instead of guessing.'),
   };
 }
 
