@@ -67,7 +67,7 @@ app.use('/api', (req, res, next) => {
   return next();
 });
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 function readLocalStateFile() {
   try {

@@ -115,7 +115,7 @@ const ESSENTIAL_CHECKLIST = [
 
 async function cmdScan() {
   const email = (args[1] || getFlag('email')).trim().toLowerCase();
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+  if (!email || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
     console.error('Usage: disappear scan <email> [--json]');
     process.exit(1);
   }

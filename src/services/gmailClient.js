@@ -57,11 +57,10 @@ function parseHeader(headers, name) {
 export function parseFromHeader(rawFrom) {
   const emailMatch = String(rawFrom || '').match(/<([^>]+)>/);
   const email = stripHeaderControlChars(emailMatch ? emailMatch[1] : rawFrom).toLowerCase();
-  const displayName = stripHeaderControlChars(
-    String(rawFrom || '')
-      .replace(/<[^>]+>/g, '')
-      .replace(/^["']|["']$/g, '')
-  );
+  const rawDisplay = stripHeaderControlChars(String(rawFrom || '').replace(/<[^>]+>/g, ''))
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
+  const displayName = rawDisplay.toLowerCase() === email ? '' : rawDisplay;
   const domain = email.includes('@') ? email.split('@')[1] : '';
   const rootDomain = extractRegistrableDomain(domain);
   const cleanName =

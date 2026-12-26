@@ -1,0 +1,390 @@
+#!/usr/bin/env node
+/**
+ * Disappear — Adversarial Red-Team, Chaos & Property-Based Eval Suite
+ * Actively attempts to break MIME encoding, List-Unsubscribe parsing, RFC 4180 CSV,
+ * localhost DNS-rebinding/CSRF guards, payload limits, state bridge, and scoring math.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  parseRfc4180Csv,
+  sanitizeExternalUrl,
+  extractRegistrableDomain,
+} from '../shared/csv.js';
+import {
+  encodeRfc2822ToBase64Url,
+  parseListUnsubscribe,
+  parseFromHeader,
+} from '../src/services/gmailClient.js';
+import { buildErasureLetter, buildGmailComposeUrl, buildMailtoUrl } from '../src/templates.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+function runCli(cliArgs) {
+  return execFileSync(process.execPath, [path.join(ROOT, 'cli/disappear.js'), ...cliArgs], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 15000,
+  });
+}
+
+// ============================================================================
+// 1. Adversarial MIME / RFC 2822 Header Smuggling Matrix
+// ============================================================================
+test('Red-Team MIME: rejects CRLF, LF, CR, null-byte, multi-recipient, and angle-bracket smuggling', () => {
+  const maliciousRecipients = [
+    'victim@example.com\r\nBcc: attacker@evil.com',
+    'victim@example.com\nCc: attacker@evil.com',
+    'victim@example.com\rSubject: Hijacked',
+    'victim@example.com\0@evil.com',
+    'a@example.com, b@example.com',
+    'a@example.com; b@example.com',
+    '"Spoof <evil@x.com>" <victim@example.com>',
+    'not-an-email',
+    '',
+    'user@localhost',
+  ];
+
+  for (const badTo of maliciousRecipients) {
+    assert.throws(
+      () => encodeRfc2822ToBase64Url({ to: badTo, subject: 'Erasure', bodyText: 'Hello' }),
+      `Expected encodeRfc2822ToBase64Url to reject recipient: ${JSON.stringify(badTo)}`
+    );
+  }
+
+  const maliciousSubjects = [
+    'Delete my data\r\nBcc: spy@evil.com',
+    'Delete\nX-Injected: true',
+    'Delete\rX-CR: true',
+    'Delete\0Null',
+  ];
+
+  for (const badSubj of maliciousSubjects) {
+    assert.throws(
+      () => encodeRfc2822ToBase64Url({ to: 'privacy@example.com', subject: badSubj, bodyText: 'Hi' }),
+      `Expected encodeRfc2822ToBase64Url to reject subject: ${JSON.stringify(badSubj)}`
+    );
+  }
+});
+
+test('Red-Team MIME: safely RFC 2047 encodes Hebrew, CJK, emoji & em-dash subjects with valid base64url', () => {
+  const subjects = [
+    'בקשת מחיקת מידע — GDPR Art. 17',
+    'データ削除リクエスト 🔒',
+    'GDPR Erasure — Café naïve',
+  ];
+
+  for (const subject of subjects) {
+    const encoded = encodeRfc2822ToBase64Url({
+      to: 'dpo@example.co.il',
+      subject,
+      bodyText: 'Line 1\nLine 2\r\nLine 3',
+    });
+    assert.ok(!/[+/=]/.test(encoded), 'Output must be strict base64url (no +, /, =)');
+    const decoded = Buffer.from(encoded.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+    const [headerBlock] = decoded.split('\r\n\r\n');
+    const subjectLine = headerBlock.split('\r\n').find((l) => l.startsWith('Subject: '));
+    assert.ok(subjectLine, 'Missing Subject header');
+    assert.match(subjectLine, /^Subject: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/);
+    // Header block must contain strictly 4 expected headers (no injected headers)
+    assert.equal(headerBlock.split('\r\n').length, 4);
+  }
+});
+
+// ============================================================================
+// 2. Adversarial List-Unsubscribe & ReDoS Resilience
+// ============================================================================
+test('Red-Team List-Unsubscribe: blocks XSS/HTTP/double-encoded CRLF & flags lookalike domain spoofing', () => {
+  const attackVectors = [
+    {
+      header: '<javascript:alert(document.cookie)>, <data:text/html,<h1>x</h1>>, <vbscript:msgbox(1)>',
+      senderDomain: 'shop.co.uk',
+      expectUrl: '',
+      expectMailto: '',
+    },
+    {
+      header: '<http://downgrade.shop.co.uk/unsub>, <file:///etc/passwd>',
+      senderDomain: 'shop.co.uk',
+      expectUrl: '',
+      expectMailto: '',
+    },
+    {
+      // Lookalike domain attack: evil-shop.co.uk != shop.co.uk
+      header: '<mailto:unsub@evil-shop.co.uk?subject=Unsub%0D%0ABcc:leak@evil.com>',
+      senderDomain: 'shop.co.uk',
+      expectUrl: '',
+      expectMailto: 'unsub@evil-shop.co.uk',
+      expectMismatch: true,
+    },
+    {
+      // Valid subdomain on same registrable domain: mail.shop.co.uk -> shop.co.uk
+      header: '<https://trk.shop.co.uk/u?id=123>, <mailto:list@mail.shop.co.uk?subject=Stop>',
+      senderDomain: 'shop.co.uk',
+      expectUrl: 'https://trk.shop.co.uk/u?id=123',
+      expectMailto: 'list@mail.shop.co.uk',
+      expectMismatch: false,
+    },
+  ];
+
+  for (const vec of attackVectors) {
+    const res = parseListUnsubscribe(vec.header, vec.senderDomain);
+    assert.equal(res.url, vec.expectUrl);
+    assert.equal(res.mailto, vec.expectMailto);
+    if (vec.expectMismatch !== undefined) {
+      assert.equal(res.mailtoDomainMismatch, vec.expectMismatch);
+    }
+    assert.ok(!/[\r\n\0]/.test(res.mailtoSubject), 'mailtoSubject must never contain control chars');
+  }
+
+  // ReDoS / Performance check: 50KB malformed header must parse in < 50ms
+  const hugeHeader = '<'.repeat(25000) + 'https://example.com' + '>'.repeat(25000);
+  const t0 = performance.now();
+  parseListUnsubscribe(hugeHeader, 'example.com');
+  const elapsed = performance.now() - t0;
+  assert.ok(elapsed < 50, `parseListUnsubscribe took ${elapsed.toFixed(1)}ms on 50KB input (possible ReDoS)`);
+});
+
+test('Red-Team From Header & Multi-Part Public Suffix Matrix', () => {
+  const cases = [
+    ['"Shop UK" <news@mail.shop.co.uk>', 'shop.co.uk', 'Shop UK'],
+    ['alerts@secure.bank.co.il', 'bank.co.il', 'Bank'],
+    ['billing@au.store.com.au', 'store.com.au', 'Store'],
+    ['noreply@notify.service.co.jp', 'service.co.jp', 'Service'],
+    ['support@sub.portal.com.br', 'portal.com.br', 'Portal'],
+    ['info@kiwi.org.nz', 'kiwi.org.nz', 'Kiwi'],
+  ];
+
+  for (const [raw, expectedRoot, expectedName] of cases) {
+    const parsed = parseFromHeader(raw);
+    assert.equal(parsed.rootDomain, expectedRoot, `Failed registrable domain for ${raw}`);
+    assert.equal(parsed.name, expectedName);
+  }
+
+  assert.equal(extractRegistrableDomain('HTTPS://WWW.Mail.Example.CO.UK:443/path?x=1'), 'example.co.uk');
+  assert.equal(sanitizeExternalUrl('  https://example.com/opt-out  '), 'https://example.com/opt-out');
+  assert.equal(sanitizeExternalUrl('https://evil.com\r\nInjected'), '');
+});
+
+// ============================================================================
+// 3. Hostile 1,000-Row RFC 4180 CSV Torture & Zero-Leak Stress Eval
+// ============================================================================
+test('Stress & Privacy: 1,000-row hostile CSV with quotes, CRLF, spaces, Unicode & zero password leaks', () => {
+  const tmpFile = path.join(os.tmpdir(), `disappear-torture-${Date.now()}.csv`);
+  const rows = ['\uFEFFname,url,username,password,notes'];
+
+  const trickyPasswords = [
+    'exact_pass_1',
+    ' exact_pass_1 ', // Must NOT collide with exact_pass_1!
+    'pass,with,commas"and""quotes',
+    'שלום_סיסמה_2026!',
+    '=cmd|\' /C calc\'!A0',
+  ];
+
+  // Add tricky rows with multiline notes + escaped quotes
+  rows.push(`SiteA,https://a.example,u@e.com,"${trickyPasswords[0]}","multi\nline\nnote"`);
+  rows.push(`SiteB,https://b.example,u@e.com,"${trickyPasswords[0]}",""`); // Reused with SiteA
+  rows.push(`SiteC,https://c.example,u@e.com,"${trickyPasswords[1]}","leading+trailing space"`);
+  rows.push(`SiteD,https://d.example,u@e.com,"${trickyPasswords[2].replace(/"/g, '""')}","quoted"`);
+  rows.push(`SiteE,https://e.example,u@e.com,"${trickyPasswords[3]}","hebrew"`);
+  rows.push(`SiteF,https://f.example,u@e.com,"${trickyPasswords[4]}","formula"`);
+
+  // Add 994 unique accounts to hit 1,000 total rows
+  for (let i = 0; i < 994; i += 1) {
+    rows.push(`Service_${i},https://s${i}.example,user@example.com,UniqueVaultPass_${i}_Strong!,note`);
+  }
+
+  fs.writeFileSync(tmpFile, rows.join('\r\n'), 'utf8');
+  try {
+    const t0 = performance.now();
+    const out = runCli(['audit-csv', tmpFile, '--offline', '--json']);
+    const elapsed = performance.now() - t0;
+
+    assert.ok(elapsed < 3000, `1,000-row CLI CSV audit took ${elapsed.toFixed(0)}ms (too slow)`);
+
+    // Zero raw password leakage across tricky & generated passwords
+    for (const pw of trickyPasswords) {
+      assert.ok(!out.includes(pw), `Raw tricky password leaked in CLI output!`);
+    }
+    assert.ok(!out.includes('UniqueVaultPass_0_Strong!'), 'Generated password leaked in CLI output!');
+    assert.ok(!out.includes('UniqueVaultPass_993_Strong!'), 'Last generated password leaked!');
+
+    const report = JSON.parse(out);
+    assert.equal(report.totalAccounts, 1000);
+    // 1 reused pair (SiteA+SiteB), so 999 unique passwords (SiteC's spaced password is distinct!)
+    assert.equal(report.uniquePasswords, 999);
+    assert.equal(report.reusedClusters.length, 1);
+    assert.deepEqual(report.reusedClusters[0].sites.sort(), ['SiteA', 'SiteB']);
+    assert.equal(report.skippedUnique, 999);
+  } finally {
+    fs.rmSync(tmpFile, { force: true });
+  }
+});
+
+test('RFC 4180 Parser: handles empty trailing fields, Windows CRLF, and embedded commas/newlines', () => {
+  const input = '\uFEFFa,b,c\r\n"1,2","3""4","5\r\n6"\r\n7,8,\r\n';
+  const parsed = parseRfc4180Csv(input);
+  assert.equal(parsed.length, 3);
+  assert.deepEqual(parsed[0], ['a', 'b', 'c']);
+  assert.deepEqual(parsed[1], ['1,2', '3"4', '5\r\n6']);
+  assert.deepEqual(parsed[2], ['7', '8', '']);
+});
+
+// ============================================================================
+// 4. Local Server Red-Team (DNS Rebinding, CSRF, Payload Bomb, State Bridge)
+// ============================================================================
+test('Red-Team Server: blocks DNS rebinding, CSRF, oversized bombs, prototype pollution & caps state', async () => {
+  const port = 18947;
+  const serverProc = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const base = `http://127.0.0.1:${port}`;
+
+  const waitReady = async () => {
+    for (let i = 0; i < 40; i += 1) {
+      try {
+        const r = await fetch(`${base}/api/health`);
+        if (r.ok) return;
+      } catch {
+        // retry
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error('Server failed to start');
+  };
+
+  try {
+    await waitReady();
+
+    // 1. CSRF / Origin spoofing variants (all must return 403)
+    for (const badOrigin of [
+      'https://evil.com',
+      'http://localhost.evil.com:8080',
+      'http://127.0.0.1.attacker.io',
+      'null',
+    ]) {
+      const r = await fetch(`${base}/api/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: badOrigin },
+        body: JSON.stringify({ email: 'alice@example.com' }),
+      });
+      assert.equal(r.status, 403, `Expected 403 for spoofed Origin: ${badOrigin}`);
+    }
+
+    // 2. Cross-site Sec-Fetch-Site must be blocked with 403
+    const crossSite = await fetch(`${base}/api/oauth/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+      body: JSON.stringify({ text: 'Canva' }),
+    });
+    assert.equal(crossSite.status, 403);
+
+    // 3. Oversized JSON payload bomb (>256kb limit -> 413)
+    const bigPayload = JSON.stringify({ text: 'A'.repeat(300 * 1024) });
+    const bombResp = await fetch(`${base}/api/oauth/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: bigPayload,
+    });
+    assert.equal(bombResp.status, 413, 'Expected 413 Payload Too Large for >256kb body');
+
+    // 4. Malformed / XSS / oversized email fuzzing on /api/scan -> 400
+    for (const badEmail of [
+      '',
+      'a'.repeat(250) + '@b.com',
+      '<script>alert(1)</script>@example.com',
+      'user@localhost',
+      'user@domain',
+      'two emails@example.com',
+    ]) {
+      const r = await fetch(`${base}/api/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: badEmail }),
+      });
+      assert.equal(r.status, 400, `Expected 400 for malformed email: ${badEmail}`);
+    }
+
+    // 5. OAuth paste parser torture: 120 noisy/duplicate lines -> caps at 50 & deduplicates case-insensitively
+    const noisyLines = ['Third-party apps', 'Sign in with Google', 'Canva', 'canva', 'CANVA'];
+    for (let i = 0; i < 100; i += 1) noisyLines.push(`AppNumber_${i}`);
+    const oauthResp = await fetch(`${base}/api/oauth/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: noisyLines.join('\n') }),
+    });
+    assert.equal(oauthResp.status, 200);
+    const oauthJson = await oauthResp.json();
+    assert.equal(oauthJson.apps.length, 50, 'OAuth parser must cap at 50 apps');
+    const canvaMatches = oauthJson.apps.filter((a) => a.appName.toLowerCase() === 'canva');
+    assert.equal(canvaMatches.length, 1, 'OAuth parser must deduplicate case-insensitively');
+
+    // 6. Local state bridge: caps oversized arrays, resists prototype pollution, wipes cleanly
+    const manyExposures = Array.from({ length: 650 }, (_, i) => ({
+      id: `e_${i}`,
+      serviceName: `Svc_${i}`,
+    }));
+    const putResp = await fetch(`${base}/api/state`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        __proto__: { polluted: true },
+        exposures: manyExposures,
+        scans: [],
+        oauthApps: [],
+        missions: [],
+      }),
+    });
+    assert.equal(putResp.status, 200);
+    assert.equal(({}).polluted, undefined, 'Object.prototype must not be polluted');
+
+    const getResp = await fetch(`${base}/api/state`);
+    const getJson = await getResp.json();
+    assert.equal(getJson.available, true);
+    assert.equal(getJson.state.exposures.length, 500, 'State bridge must cap exposures at 500');
+
+    const delResp = await fetch(`${base}/api/state`, { method: 'DELETE' });
+    assert.equal(delResp.status, 200);
+    const afterDel = await (await fetch(`${base}/api/state`)).json();
+    assert.equal(afterDel.state, null, 'DELETE /api/state must wipe state file completely');
+  } finally {
+    serverProc.kill('SIGTERM');
+  }
+});
+
+// ============================================================================
+// 5. Template Legal Completeness & URL Encoding Evals
+// ============================================================================
+test('Templates: GDPR, CCPA & Combined letters include exact statutory citations & valid Gmail/mailto URLs', () => {
+  for (const [framework, citationRe] of [
+    ['gdpr', /Article 17/],
+    ['ccpa', /1798\.105/],
+    ['combined', /GDPR Article 17.*CCPA/],
+  ]) {
+    const letter = buildErasureLetter({
+      framework,
+      serviceName: 'Acme Corp',
+      email: 'alice+privacy@example.co.uk',
+      fullName: 'Alice Cohen',
+      exposedData: ['Passwords', 'Phone Numbers'],
+    });
+    assert.match(letter.subject, /alice\+privacy@example\.co\.uk/);
+    assert.match(letter.body, citationRe);
+    assert.match(letter.body, /Acme Corp/);
+    assert.match(letter.body, /Passwords, Phone Numbers/);
+    assert.ok(!letter.body.includes('undefined'), 'Template must never interpolate undefined');
+
+    const gUrl = buildGmailComposeUrl({ to: 'dpo@acme.com', ...letter });
+    assert.match(gUrl, /^https:\/\/mail\.google\.com\/mail\/\?/);
+    const mUrl = buildMailtoUrl({ to: 'dpo@acme.com', ...letter });
+    assert.match(mUrl, /^mailto:dpo%40acme\.com\?subject=/);
+  }
+});

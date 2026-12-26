@@ -15,8 +15,9 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node server.js",
-    "check": "node --check server.js && node --check backend/directory.js && node --check shared/csv.js && node --check cli/disappear.js && node --check evals/run_evals.js",
-    "eval": "node --test evals/run_evals.js",
+    "check": "node --check server.js && node --check backend/directory.js && node --check shared/csv.js && node --check cli/disappear.js && node --check evals/run_evals.js && node --check evals/hard_evals.js",
+    "eval": "node --test evals/run_evals.js evals/hard_evals.js",
+    "eval:hard": "node --test evals/hard_evals.js",
     "verify": "npm run check && npm run build && npm run eval"
   },
   "dependencies": {
