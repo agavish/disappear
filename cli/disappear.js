@@ -15,6 +15,9 @@ import {
   dedupeBreachesByDomain,
 } from '../backend/directory.js';
 import { parseRfc4180Csv } from '../shared/csv.js';
+import { loadPlaybooks, findPlaybook } from '../backend/playbooks.js';
+import { buildRiskGraph, renderTriageHtml } from '../backend/riskGraph.js';
+import { buildAutopilotPlan, runAutopilot } from './autopilot.js';
 
 const args = process.argv.slice(2);
 const command = args[0] || 'help';
@@ -390,13 +393,108 @@ async function cmdAuditCsv() {
   });
 }
 
+function cmdPlaybooks() {
+  const domain = args[1] && !args[1].startsWith('--') ? args[1] : '';
+  if (domain) {
+    const pb = findPlaybook(domain);
+    if (!pb) {
+      if (jsonMode) {
+        process.stdout.write(`${JSON.stringify({ found: false, domain }, null, 2)}\n`);
+      } else {
+        console.error(`No curated playbook found for: ${domain}`);
+      }
+      process.exit(1);
+    }
+    output({ found: true, playbook: pb }, (r) => {
+      console.log(`\nPlaybook: ${r.playbook.name} (${r.playbook.domain}) [tier=${r.playbook.tier}, weight=${r.playbook.riskWeight}]`);
+      if (r.playbook.passkeyUrl) console.log(`  Passkey URL: ${r.playbook.passkeyUrl}`);
+      if (r.playbook.changePasswordUrl) console.log(`  Change Password: ${r.playbook.changePasswordUrl}`);
+      if (r.playbook.deleteUrl) console.log(`  Delete URL: ${r.playbook.deleteUrl}`);
+      if (r.playbook.verifiedPrivacyEmail) console.log(`  Verified Privacy Email: ${r.playbook.verifiedPrivacyEmail}`);
+    });
+    return;
+  }
+
+  const { schemaVersion, license, sites } = loadPlaybooks();
+  output({ schemaVersion, license, count: sites.length, sites }, (r) => {
+    console.log(`\nDisappear Open-Source Site Playbooks (${r.count} verified sites, v${r.schemaVersion})\n`);
+    for (const s of r.sites) {
+      const pk = s.supportsPasskey ? ' [Passkey]' : '';
+      console.log(`- ${s.name} (${s.domain}) [${s.tier}]${pk} · ${s.verifiedPrivacyEmail || s.removalChannel}`);
+    }
+  });
+}
+
+function cmdTriageCsv() {
+  const filePath = args[1];
+  if (!filePath || filePath.startsWith('--') || !fs.existsSync(filePath)) {
+    console.error('Usage: disappear triage-csv <passwords.csv> [--html <out.html>] [--json]');
+    process.exit(1);
+  }
+  const csvText = fs.readFileSync(filePath, 'utf8');
+  const breachedFlag = getFlag('breached', '');
+  const breachedDomains = breachedFlag ? breachedFlag.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const report = buildRiskGraph({ csvText, breachedDomains });
+
+  const htmlOut = getFlag('html', '');
+  if (htmlOut) {
+    fs.writeFileSync(htmlOut, renderTriageHtml(report), 'utf8');
+  }
+
+  output({ ...report, htmlWritten: htmlOut || null }, (r) => {
+    console.log(`\nMinimum-Cut Risk Graph — ${r.summary.headline}`);
+    console.log(
+      `Total: ${r.summary.totalAccounts} | Fix Today: ${r.summary.fixTodayCount} | Passkeys: ${r.summary.passkeyUpgradeCount} | Delete Instead: ${r.summary.deleteInsteadCount} | Prune Noise: ${r.summary.pruneNoiseCount}\n`
+    );
+    for (const item of r.minimumCutQueue.slice(0, 15)) {
+      console.log(
+        `#${item.rank} [${item.action}] ${item.name} (${item.domain}) · cumulative risk cut: ${item.cumulativeRiskReducedPct}%`
+      );
+      if (item.targetUrl) console.log(`    ${item.targetUrl}`);
+    }
+    if (htmlOut) console.log(`\nInteractive Triage HTML written to: ${htmlOut}`);
+  });
+}
+
+async function cmdAutopilot() {
+  const csvPath = getFlag('csv', '');
+  const domainsFlag = getFlag('domains', '');
+  const limit = Number.parseInt(getFlag('limit', '15'), 10) || 15;
+  const dryRun = args.includes('--dry-run') || jsonMode;
+  const usePlaywright = args.includes('--playwright');
+
+  let plan;
+  if (csvPath && fs.existsSync(csvPath)) {
+    const csvText = fs.readFileSync(csvPath, 'utf8');
+    const report = buildRiskGraph({ csvText });
+    plan = buildAutopilotPlan({ queue: report.minimumCutQueue, limit });
+  } else if (domainsFlag) {
+    const domains = domainsFlag.split(',').map((s) => s.trim()).filter(Boolean);
+    plan = buildAutopilotPlan({ domains, limit });
+  } else {
+    console.error('Usage: disappear autopilot (--csv <passwords.csv> | --domains <a,b,c>) [--limit 15] [--playwright] [--dry-run] [--json]');
+    process.exit(1);
+  }
+
+  const result = await runAutopilot(plan, { dryRun, usePlaywright });
+  output(result, (r) => {
+    console.log(`\nAutopilot Plan (${r.totalSteps} human-in-the-loop steps, autoSubmit=${r.autoSubmit}):\n`);
+    for (const s of r.steps) {
+      console.log(`#${s.rank} ${s.name} [${s.action}] -> ${s.targetUrl}`);
+    }
+  });
+}
+
 function cmdHelp() {
   console.log(`
 Disappear CLI — Throw an invisibility cloak over your digital footprint (100% local)
 
 Commands:
-  disappear scan <email> [--json]                       Scan live breach feeds + match delete URLs & privacy emails
-  disappear brokers [--json]                            List 12 major data brokers with opt-out links & privacy emails
+  disappear scan <email> [--json]                       Scan live breach feeds + match delete URLs & verified privacy emails
+  disappear brokers [--json]                            List 12 major data brokers with opt-out links & verified emails
+  disappear playbooks [domain] [--json]                 Query open-source verified Site Playbooks (Passkeys, Change Password, Deletion)
+  disappear triage-csv <file.csv> [--html out.html]     Minimum-Cut Risk Graph: find the ~5-12 actions that cut 80%+ takeover risk
+  disappear autopilot --csv <file> | --domains <a,b>    Human-in-the-loop local Browser Autopilot (Passkeys / Password / Delete queue)
   disappear draft --service <name> --email <e> [--json] Generate GDPR/CCPA deletion request (default: combined)
   disappear checklist [--json]                          List critical security findings (passwords, keys, OAuth, PII)
   disappear audit-csv <file.csv> [--json]               Zero-knowledge local password reuse & breach check (no raw passwords printed)
@@ -410,6 +508,15 @@ switch (command) {
     break;
   case 'brokers':
     cmdBrokers();
+    break;
+  case 'playbooks':
+    cmdPlaybooks();
+    break;
+  case 'triage-csv':
+    cmdTriageCsv();
+    break;
+  case 'autopilot':
+    await cmdAutopilot();
     break;
   case 'draft':
     cmdDraft();

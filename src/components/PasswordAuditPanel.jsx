@@ -198,6 +198,30 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
         .sort((a, b) => b.pwnCount - a.pwnCount);
       const weakSites = uniqueList.filter((g) => g.isWeak).flatMap((g) => g.sites);
 
+      // Fetch Minimum-Cut Risk Graph from local server using SHA-1 hashed cluster tokens (never sends raw passwords)
+      let riskGraph = null;
+      try {
+        const hashedAccounts = await Promise.all(
+          entries.map(async (entry) => ({
+            name: entry.name,
+            url: entry.url || entry.domain,
+            username: entry.username,
+            // Pass opaque hash token + length flag so raw passwords never leave browser memory
+            password: `${await sha1Hex(entry.password)}${entry.password.length >= 15 ? '_STRONG_LEN_15P' : ''}`,
+          }))
+        );
+        const rgResp = await fetch('/api/risk-graph', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accounts: hashedAccounts }),
+        });
+        if (rgResp.ok) {
+          riskGraph = await rgResp.json();
+        }
+      } catch {
+        // Optional when running static preview without local API
+      }
+
       setCsvReport({
         totalAccounts: entries.length,
         uniquePasswords: uniqueList.length,
@@ -205,6 +229,7 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
         reusedClusters,
         compromisedGroups,
         weakCount: weakSites.length,
+        riskGraph,
       });
     } catch (err) {
       setCsvError(err.message || 'Failed to parse CSV file.');
@@ -405,6 +430,81 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
               {csvReport.totalAccounts} accounts.
             </div>
           )}
+          {/* Minimum-Cut Risk Graph (Fix ~5% to Kill 80%+ Takeover Risk) */}
+          {csvReport.riskGraph?.summary && csvReport.riskGraph.minimumCutQueue?.length > 0 && (
+            <div className="rounded-2xl border border-[#E5E4DF] bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center rounded-md bg-[#F0FDF4] px-2 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                    Minimum-Cut Risk Graph · Fix Few, Block Most
+                  </span>
+                  <h4 className="mt-1.5 text-sm font-bold text-[#141413]">
+                    {csvReport.riskGraph.summary.headline}
+                  </h4>
+                  <p className="mt-0.5 text-xs text-[#57564F]">
+                    {csvReport.riskGraph.summary.fixTodayCount} Crown Jewels ·{' '}
+                    {csvReport.riskGraph.summary.passkeyUpgradeCount} 1-click Passkey upgrades ·{' '}
+                    {csvReport.riskGraph.summary.deleteInsteadCount} delete instead of change ·{' '}
+                    {csvReport.riskGraph.summary.pruneNoiseCount} local noise to prune
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const topDomains = csvReport.riskGraph.minimumCutQueue
+                      .slice(0, Math.max(5, csvReport.riskGraph.summary.minimumCutCount))
+                      .map((i) => i.domain)
+                      .filter(Boolean)
+                      .join(',');
+                    navigator.clipboard?.writeText(
+                      `npx disappear autopilot --domains "${topDomains}" --playwright`
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] px-3 py-1.5 text-xs font-semibold text-[#F7F6F2] transition hover:bg-[#292826]"
+                >
+                  Copy Local Autopilot Command
+                </button>
+              </div>
+              <div className="mt-4 divide-y divide-[#EEEDE8] rounded-xl border border-[#E5E4DF]">
+                {csvReport.riskGraph.minimumCutQueue
+                  .slice(0, Math.min(8, csvReport.riskGraph.minimumCutQueue.length))
+                  .map((item) => (
+                    <div
+                      key={`${item.rank}-${item.domain}`}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-[#141413]">
+                            #{item.rank} {item.name}
+                          </span>
+                          <span className="rounded bg-[#F7F6F2] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#57564F]">
+                            {item.action.replace('_', ' ')}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#15803D]">
+                            {item.cumulativeRiskReducedPct}% risk cut
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#57564F]">
+                          {item.reasons.join(' · ')}
+                        </p>
+                      </div>
+                      {item.targetUrl && (
+                        <a
+                          href={item.targetUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#D6D3D1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#141413] hover:bg-[#F7F6F2]"
+                        >
+                          Open Playbook <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
           {/* Summary KPIs */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4">

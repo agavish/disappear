@@ -442,4 +442,78 @@ test('Live Regression: PERSONAL_WEBMAIL_DOMAINS blocks gmail/yahoo/outlook & OAu
   assert.ok(oauthSrc.includes('from:no-reply@accounts.google.com'), 'OAuth discovery query must scope to accounts.google.com');
 });
 
+// ============================================================================
+// 7. Playbooks Registry, Minimum-Cut Risk Graph & Browser Autopilot Evals
+// ============================================================================
+test('Playbooks Registry: all curated sites have valid HTTPS URLs, risk weights & zero guessed emails', async () => {
+  const { loadPlaybooks, findPlaybook } = await import('../backend/playbooks.js');
+  const { sites } = loadPlaybooks();
+  assert.ok(sites.length >= 30, `Expected >= 30 curated playbooks, got ${sites.length}`);
+
+  for (const s of sites) {
+    assert.ok(s.domain && s.name, 'Every playbook needs domain and name');
+    assert.ok(s.riskWeight >= 10 && s.riskWeight <= 100, `Invalid riskWeight for ${s.domain}`);
+    for (const urlField of ['passkeyUrl', 'changePasswordUrl', 'deleteUrl']) {
+      if (s[urlField]) {
+        assert.match(s[urlField], /^https:\/\//, `${s.domain}.${urlField} must be HTTPS`);
+      }
+    }
+    if (s.verifiedPrivacyEmail) {
+      assert.match(s.verifiedPrivacyEmail, /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/);
+    }
+  }
+  // Alias resolution
+  assert.equal(findPlaybook('https://twitter.com/login')?.domain, 'x.com');
+  assert.equal(findPlaybook('trello.com')?.domain, 'atlassian.com');
+  assert.equal(findPlaybook('drizly.com')?.domain, 'uber.com');
+});
+
+test('Minimum-Cut Risk Graph: prioritizes Crown Jewels & reused bridges, prunes localhost noise & leaks ZERO raw passwords', async () => {
+  const { buildRiskGraph, renderTriageHtml } = await import('../backend/riskGraph.js');
+  const secretCrownPass = 'SuperSecretBankPass_99!';
+  const secretWeakPass = 'short123';
+
+  const csvText = [
+    'name,url,username,password',
+    `Chase Bank,https://secure.chase.com,u@e.com,${secretCrownPass}`,
+    `GitHub,https://github.com/login,u@e.com,${secretCrownPass}`,
+    `MyFitnessPal,https://myfitnesspal.com,u@e.com,${secretCrownPass}`,
+    `RandomForum,https://oldforum.example,u@e.com,${secretWeakPass}`,
+    `RandomBlog,https://oldblog.example,u@e.com,${secretWeakPass}`,
+    `Home Router,http://192.168.1.1,admin,routerpass`,
+    `Local Dev,http://localhost:3000,dev,devpass123`,
+  ].join('\n');
+
+  const report = buildRiskGraph({ csvText, breachedDomains: ['myfitnesspal.com'] });
+  const serialized = JSON.stringify(report);
+  const html = renderTriageHtml(report);
+
+  // Zero raw password leakage in JSON or HTML
+  for (const rawPw of [secretCrownPass, secretWeakPass, 'routerpass', 'devpass123']) {
+    assert.ok(!serialized.includes(rawPw), `Raw password leaked into Risk Graph JSON!`);
+    assert.ok(!html.includes(rawPw), `Raw password leaked into Triage HTML!`);
+  }
+
+  assert.equal(report.summary.totalAccounts, 7);
+  assert.equal(report.summary.pruneNoiseCount, 2, 'Router + localhost must be pruned as local_noise');
+  assert.equal(report.summary.fixTodayCount, 2, 'Chase + GitHub must be in Fix Today');
+  assert.equal(report.minimumCutQueue[0].tier === 'financial' || report.minimumCutQueue[0].tier === 'crown_jewel', true);
+  assert.ok(report.summary.minimumCutRiskReducedPct >= 80, 'Minimum cut must reach >= 80% risk reduction');
+  assert.ok(report.buckets.deleteInstead.some((a) => a.domain === 'myfitnesspal.com'), 'Breached non-crown site routes to deleteInstead');
+});
+
+test('Local Browser Autopilot: CLI dry-run builds ordered HTTPS queue with humanConfirmRequired=true & autoSubmit=false', () => {
+  const out = runCli(['autopilot', '--domains', 'github.com,dropbox.com,localhost:3000,radaris.com', '--dry-run', '--json']);
+  const plan = JSON.parse(out);
+  assert.equal(plan.mode, 'human_in_the_loop');
+  assert.equal(plan.autoSubmit, false);
+  assert.equal(plan.totalSteps, 3, 'localhost must be excluded from autopilot queue');
+  assert.equal(plan.steps[0].domain, 'github.com');
+  assert.equal(plan.steps[0].action, 'upgrade_passkey');
+  assert.equal(plan.steps[0].humanConfirmRequired, true);
+  assert.equal(plan.steps[0].autoSubmit, false);
+  assert.match(plan.steps[0].targetUrl, /^https:\/\/github\.com\/settings\/security/);
+});
+
+
 

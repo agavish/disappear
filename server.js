@@ -9,6 +9,8 @@ import {
   classifySeverity,
   dedupeBreachesByDomain,
 } from './backend/directory.js';
+import { loadPlaybooks, findPlaybook } from './backend/playbooks.js';
+import { buildRiskGraph } from './backend/riskGraph.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -97,6 +99,27 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/brokers', (_req, res) => {
   res.json({ brokers: DATA_BROKERS });
+});
+
+app.get('/api/playbooks', (_req, res) => {
+  const { schemaVersion, license, sites } = loadPlaybooks();
+  res.json({ schemaVersion, license, count: sites.length, sites });
+});
+
+app.get('/api/playbooks/:domain', (req, res) => {
+  const pb = findPlaybook(req.params.domain);
+  if (!pb) return res.status(404).json({ error: 'No curated playbook found for that domain.' });
+  return res.json({ playbook: pb });
+});
+
+app.post('/api/risk-graph', (req, res) => {
+  const { csvText = '', accounts = null, breachedDomains = [] } = req.body || {};
+  if (!csvText && !Array.isArray(accounts)) {
+    return res.status(400).json({ error: 'Provide csvText or accounts array.' });
+  }
+  // Computed strictly in-memory; raw passwords are immediately SHA-256 hashed and never persisted
+  const report = buildRiskGraph({ csvText, accounts, breachedDomains });
+  return res.json(report);
 });
 
 // Local-only CLI <-> Web UI bridge (~/.disappear/state.json)
