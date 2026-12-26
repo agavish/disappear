@@ -8,7 +8,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DATA_BROKERS, enrichServiceInfo, classifySeverity } from '../backend/directory.js';
+import {
+  DATA_BROKERS,
+  enrichServiceInfo,
+  classifySeverity,
+  dedupeBreachesByDomain,
+} from '../backend/directory.js';
 import { parseRfc4180Csv } from '../shared/csv.js';
 
 const args = process.argv.slice(2);
@@ -144,6 +149,8 @@ async function cmdScan() {
           breachesMap.set(name.toLowerCase(), {
             serviceName: name,
             domain: enriched.domain,
+            isComboList: Boolean(enriched.isComboList),
+            note: enriched.note || '',
             breachDate: item.xposed_date || 'Unknown',
             exposedData,
             severity: classifySeverity(exposedData),
@@ -175,6 +182,8 @@ async function cmdScan() {
           breachesMap.set(name.toLowerCase(), {
             serviceName: name,
             domain: enriched.domain,
+            isComboList: Boolean(enriched.isComboList),
+            note: enriched.note || '',
             breachDate: b.BreachDate || 'Unknown',
             exposedData,
             severity: classifySeverity(exposedData),
@@ -190,12 +199,15 @@ async function cmdScan() {
     }
   }
 
-  const breaches = Array.from(breachesMap.values());
+  const breaches = dedupeBreachesByDomain(Array.from(breachesMap.values()));
+  const actionable = breaches.filter((b) => !b.isComboList);
   const result = {
     email,
     scannedAt: new Date().toISOString(),
     sources,
     breachCount: breaches.length,
+    actionableCount: actionable.length,
+    comboListCount: breaches.length - actionable.length,
     savedToLocalBridge: saveMode,
     breaches,
   };
@@ -204,16 +216,16 @@ async function cmdScan() {
     saveFindingsToLocalBridge(
       {
         email,
-        breachCount: breaches.length,
-        riskLevel: breaches.some((b) => b.severity === 'high')
+        breachCount: actionable.length,
+        riskLevel: actionable.some((b) => b.severity === 'high')
           ? 'high'
-          : breaches.length > 0
+          : actionable.length > 0
           ? 'medium'
           : 'low',
         source: sources.join(' + ') || 'CLI Scan',
         scannedAt: result.scannedAt,
       },
-      breaches
+      actionable
     );
   }
 

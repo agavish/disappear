@@ -319,16 +319,143 @@ export const SERVICE_DIRECTORY = {
     deleteUrl: 'https://github.com/settings/admin',
     privacyEmail: 'privacy@github.com',
   },
+  doordash: {
+    domain: 'doordash.com',
+    deleteUrl: 'https://help.doordash.com/consumers/s/article/How-to-deactivate-your-DoorDash-Account',
+    privacyEmail: 'privacy@doordash.com',
+  },
+  cargurus: {
+    domain: 'cargurus.com',
+    deleteUrl: 'https://www.cargurus.com/Cars/privacyPolicy.html',
+    privacyEmail: 'privacy@cargurus.com',
+  },
+  underarmour: {
+    domain: 'underarmour.com',
+    deleteUrl: 'https://account.underarmour.com/en-us/privacy',
+    privacyEmail: 'privacy@underarmour.com',
+  },
+  madisonsquaregardensports: {
+    domain: 'msgsports.com',
+    deleteUrl: 'https://www.msgsports.com/privacy/',
+    privacyEmail: 'privacy@msg.com',
+  },
+  parkmobile: {
+    domain: 'parkmobile.io',
+    deleteUrl: 'https://parkmobile.io/privacy-policy/',
+    privacyEmail: 'privacy@parkmobile.io',
+  },
+  myheritage: {
+    domain: 'myheritage.com',
+    deleteUrl: 'https://www.myheritage.com/account/delete',
+    privacyEmail: 'privacy@myheritage.com',
+  },
+  bonobos: {
+    domain: 'bonobos.com',
+    deleteUrl: 'https://bonobos.com/privacy',
+    privacyEmail: 'privacy@bonobos.com',
+  },
+  houzz: {
+    domain: 'houzz.com',
+    deleteUrl: 'https://www.houzz.com/privacyPolicy',
+    privacyEmail: 'privacy@houzz.com',
+  },
+  luminpdf: {
+    domain: 'luminpdf.com',
+    deleteUrl: 'https://www.luminpdf.com/privacy-policy/',
+    privacyEmail: 'privacy@luminpdf.com',
+  },
+  promo: {
+    domain: 'promo.com',
+    deleteUrl: 'https://promo.com/privacy-policy',
+    privacyEmail: 'privacy@promo.com',
+  },
+  luxottica: {
+    domain: 'luxottica.com',
+    deleteUrl: 'https://www.essilorluxottica.com/en/privacy-notice/',
+    privacyEmail: 'privacy@luxottica.com',
+  },
+  '8tracks': {
+    domain: '8tracks.com',
+    deleteUrl: 'https://8tracks.com/settings/account',
+    privacyEmail: 'privacy@8tracks.com',
+  },
+  drizly: {
+    domain: 'drizly.com',
+    deleteUrl: 'https://privacy.uber.com/privacy/home/',
+    privacyEmail: 'privacy@uber.com',
+    note: 'Shut down in 2024 — data requests handled by parent company Uber',
+  },
+  streeteasy: {
+    domain: 'streeteasy.com',
+    deleteUrl: 'https://privacy.zillowgroup.com/',
+    privacyEmail: 'privacy@zillowgroup.com',
+    note: 'Owned by Zillow Group',
+  },
+  adidas: {
+    domain: 'adidas.com',
+    deleteUrl: 'https://www.adidas.com/us/privacy_policy',
+    privacyEmail: 'DataProtection@adidas.com',
+  },
+  viator: {
+    domain: 'viator.com',
+    deleteUrl: 'https://www.viator.com/support/privacyPolicy',
+    privacyEmail: 'privacy@viator.com',
+  },
+  getyourguide: {
+    domain: 'getyourguide.com',
+    deleteUrl: 'https://www.getyourguide.com/privacy_policy',
+    privacyEmail: 'privacy@getyourguide.com',
+  },
+  booking: {
+    domain: 'booking.com',
+    deleteUrl: 'https://www.booking.com/content/privacy.html',
+    privacyEmail: 'dataprotectionoffice@booking.com',
+  },
 };
+
+// Underground credential-dump forums & breach compilations (NOT legitimate companies to email)
+export const COMBO_LIST_DUMPS = new Set([
+  'cit0day',
+  'exploitin',
+  'collection1',
+  'collection2',
+  '14billionrecords',
+  'nazapi',
+  'antipublic',
+  'comb',
+  'stealerlogs',
+  'alientxtbase',
+  'breachcompilation',
+  'onliner',
+  'verificationsio',
+]);
 
 function normalizeKey(str) {
   return String(str || '')
     .toLowerCase()
-    .replace(/\.(com|org|net|io|co|us|so|app)$/i, '')
+    .replace(/\.(com|org|net|io|co|us|so|app|in)$/i, '')
+    .replace(/[-_\s]*(?:19|20)\d{2}$/i, '')
+    .replace(/[-_\s]*scraped$/i, '')
     .replace(/[^a-z0-9]/g, '');
 }
 
+export function isComboListBreach(serviceName, rawDomain = '') {
+  const key = normalizeKey(serviceName);
+  const domKey = normalizeKey(rawDomain);
+  return COMBO_LIST_DUMPS.has(key) || (domKey && COMBO_LIST_DUMPS.has(domKey));
+}
+
 export function enrichServiceInfo(serviceName, rawDomain = '') {
+  if (isComboListBreach(serviceName, rawDomain)) {
+    return {
+      domain: '',
+      deleteUrl: '',
+      privacyEmail: '',
+      isComboList: true,
+      note: 'Breach compilation / credential dump — no account to delete; change any reused password instead.',
+    };
+  }
+
   const key = normalizeKey(serviceName);
   const domainKey = normalizeKey(rawDomain);
   const brokerMatch = DATA_BROKERS.find(
@@ -341,7 +468,7 @@ export function enrichServiceInfo(serviceName, rawDomain = '') {
     SERVICE_DIRECTORY[key] ||
     SERVICE_DIRECTORY[domainKey] ||
     Object.entries(SERVICE_DIRECTORY).find(
-      ([k]) => key.includes(k) || (domainKey && domainKey.includes(k))
+      ([k]) => (k.length >= 4 && key.includes(k)) || (domainKey && k.length >= 4 && domainKey.includes(k))
     )?.[1];
 
   const cleanDomain = (
@@ -365,6 +492,8 @@ export function enrichServiceInfo(serviceName, rawDomain = '') {
     domain: cleanDomain,
     deleteUrl,
     privacyEmail,
+    isComboList: false,
+    note: matched?.note || '',
   };
 }
 
@@ -383,3 +512,47 @@ export function classifySeverity(exposedData = []) {
   }
   return 'low';
 }
+
+/**
+ * Merges duplicate breaches belonging to the same company/domain (e.g. Twitter + Twitter-Scraped -> x.com)
+ * while keeping combo-list compilations separate and sorted after actionable services.
+ */
+export function dedupeBreachesByDomain(breaches = []) {
+  const sevRank = { high: 0, medium: 1, low: 2 };
+  const byKey = new Map();
+
+  for (const b of breaches) {
+    const dedupeKey = !b.isComboList && b.domain
+      ? `dom:${b.domain.toLowerCase()}`
+      : `name:${String(b.serviceName || '').toLowerCase()}`;
+
+    const existing = byKey.get(dedupeKey);
+    if (!existing) {
+      byKey.set(dedupeKey, {
+        ...b,
+        exposedData: Array.from(new Set(b.exposedData || [])),
+      });
+    } else {
+      existing.exposedData = Array.from(new Set([...(existing.exposedData || []), ...(b.exposedData || [])])).slice(0, 12);
+      if ((sevRank[b.severity] ?? 2) < (sevRank[existing.severity] ?? 2)) {
+        existing.severity = b.severity;
+      }
+      if (String(b.breachDate || '') > String(existing.breachDate || '')) {
+        existing.breachDate = b.breachDate;
+      }
+      if (b.serviceName && b.serviceName.length < existing.serviceName.length) {
+        existing.serviceName = b.serviceName;
+      }
+    }
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => {
+    if (Boolean(a.isComboList) !== Boolean(b.isComboList)) {
+      return a.isComboList ? 1 : -1;
+    }
+    const sevDiff = (sevRank[a.severity] ?? 2) - (sevRank[b.severity] ?? 2);
+    if (sevDiff !== 0) return sevDiff;
+    return String(b.breachDate || '').localeCompare(String(a.breachDate || ''));
+  });
+}
+

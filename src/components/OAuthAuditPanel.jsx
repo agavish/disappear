@@ -176,7 +176,7 @@ export default function OAuthAuditPanel({
           {[
             {
               label: 'Apps Granted Google Access',
-              q: '"granted access to your Google Account" OR "third-party access"',
+              q: 'from:no-reply@accounts.google.com ("access" OR "Security alert")',
             },
             {
               label: 'Old Signups (>1 Year)',

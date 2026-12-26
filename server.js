@@ -3,7 +3,12 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { DATA_BROKERS, enrichServiceInfo, classifySeverity } from './backend/directory.js';
+import {
+  DATA_BROKERS,
+  enrichServiceInfo,
+  classifySeverity,
+  dedupeBreachesByDomain,
+} from './backend/directory.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -176,7 +181,9 @@ app.post('/api/scan', async (req, res) => {
           breachesMap.set(key, {
             serviceName: name.slice(0, 120),
             domain: enriched.domain.slice(0, 120),
-            category: 'breach',
+            category: enriched.isComboList ? 'dump' : 'breach',
+            isComboList: Boolean(enriched.isComboList),
+            note: enriched.note || '',
             breachDate: String(item.xposed_date || 'Unknown').slice(0, 32),
             exposedData: exposedData.slice(0, 12),
             severity: classifySeverity(exposedData),
@@ -273,16 +280,14 @@ app.post('/api/scan', async (req, res) => {
     }
   }
 
-  const breaches = Array.from(breachesMap.values()).sort((a, b) => {
-    const order = { high: 0, medium: 1, low: 2 };
-    return (order[a.severity] ?? 2) - (order[b.severity] ?? 2);
-  });
+  const breaches = dedupeBreachesByDomain(Array.from(breachesMap.values()));
 
-  const highCount = breaches.filter((b) => b.severity === 'high').length;
+  const actionableBreaches = breaches.filter((b) => !b.isComboList);
+  const highCount = actionableBreaches.filter((b) => b.severity === 'high').length;
   const riskLevel =
-    highCount >= 2 || breaches.length >= 6
+    highCount >= 2 || actionableBreaches.length >= 6
       ? 'high'
-      : breaches.length > 0
+      : actionableBreaches.length > 0
       ? 'medium'
       : 'low';
 

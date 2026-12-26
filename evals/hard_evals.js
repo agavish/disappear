@@ -20,6 +20,7 @@ import {
   encodeRfc2822ToBase64Url,
   parseListUnsubscribe,
   parseFromHeader,
+  PERSONAL_WEBMAIL_DOMAINS,
 } from '../src/services/gmailClient.js';
 import { buildErasureLetter, buildGmailComposeUrl, buildMailtoUrl } from '../src/templates.js';
 
@@ -388,3 +389,42 @@ test('Templates: GDPR, CCPA & Combined letters include exact statutory citations
     assert.match(mUrl, /^mailto:dpo%40acme\.com\?subject=/);
   }
 });
+
+// ============================================================================
+// 6. Live Dogfooding Regression Evals (Real-World Bugs Caught on Live Data)
+// ============================================================================
+test('Live Regression: combo-list dumps get zero privacyEmail and are excluded from deletion batches', async () => {
+  const { enrichServiceInfo, dedupeBreachesByDomain } = await import('../backend/directory.js');
+  for (const dump of ['Cit0day', 'ExploitIN', 'Collection-1', '1.4BillionRecords', 'Naz.API']) {
+    const info = enrichServiceInfo(dump, dump === 'Cit0day' ? 'cit0day.in' : '');
+    assert.equal(info.isComboList, true, `Expected ${dump} to be flagged as combo-list`);
+    assert.equal(info.privacyEmail, '', `Must never generate privacyEmail for dump ${dump}`);
+    assert.equal(info.deleteUrl, '', `Must never generate deleteUrl for dump ${dump}`);
+  }
+
+  // Year-suffixed & parent-company routing
+  assert.equal(enrichServiceInfo('Doordash-2026', 'doordash.com').privacyEmail, 'privacy@doordash.com');
+  assert.equal(enrichServiceInfo('Drizly', 'drizly.com').privacyEmail, 'privacy@uber.com');
+  assert.equal(enrichServiceInfo('StreetEasy', 'streeteasy.com').privacyEmail, 'privacy@zillowgroup.com');
+
+  // Deduplicate Twitter + Twitter-Scraped into single x.com entry
+  const deduped = dedupeBreachesByDomain([
+    { serviceName: 'Twitter-Scraped', domain: 'x.com', breachDate: '2021', severity: 'medium', exposedData: ['Usernames'], isComboList: false },
+    { serviceName: 'Twitter', domain: 'x.com', breachDate: '2022', severity: 'medium', exposedData: ['Phone numbers'], isComboList: false },
+    { serviceName: 'Cit0day', domain: '', breachDate: '2020', severity: 'high', exposedData: ['Passwords'], isComboList: true },
+  ]);
+  assert.equal(deduped.length, 2, 'Twitter + Twitter-Scraped must merge into 1 x.com entry');
+  assert.equal(deduped[0].serviceName, 'Twitter');
+  assert.equal(deduped[0].breachDate, '2022');
+  assert.ok(deduped[0].exposedData.includes('Usernames') && deduped[0].exposedData.includes('Phone numbers'));
+  assert.equal(deduped[1].isComboList, true, 'Combo-lists must sort after actionable companies');
+});
+
+test('Live Regression: PERSONAL_WEBMAIL_DOMAINS blocks gmail/yahoo/outlook & OAuth query scopes to accounts.google.com', () => {
+  for (const d of ['gmail.com', 'yahoo.com', 'outlook.com', 'icloud.com', 'proton.me']) {
+    assert.ok(PERSONAL_WEBMAIL_DOMAINS.has(d), `Personal webmail domain must be blocked: ${d}`);
+  }
+  const oauthSrc = fs.readFileSync(path.join(ROOT, 'src/components/OAuthAuditPanel.jsx'), 'utf8');
+  assert.ok(oauthSrc.includes('from:no-reply@accounts.google.com'), 'OAuth discovery query must scope to accounts.google.com');
+});
+

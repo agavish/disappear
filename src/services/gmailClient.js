@@ -1,8 +1,27 @@
 import { fetchWorkspaceApi } from './googleAuth.js';
 import { extractRegistrableDomain, sanitizeExternalUrl } from '../../shared/csv.js';
+import { enrichServiceInfo } from '../../backend/directory.js';
 
 const GMAIL_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const SINGLE_EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+export const PERSONAL_WEBMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'ymail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'msn.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'proton.me',
+  'protonmail.com',
+  'aol.com',
+  'fastmail.com',
+]);
 
 function stripHeaderControlChars(value) {
   return String(value || '').replace(/[\r\n\0]+/g, ' ').trim();
@@ -179,6 +198,7 @@ export async function scanGmailSenders({
       const headers = msg.payload.headers;
       const from = parseFromHeader(parseHeader(headers, 'From'));
       if (!from.email || !from.rootDomain) continue;
+      if (PERSONAL_WEBMAIL_DOMAINS.has(from.rootDomain)) continue;
 
       const subject = parseHeader(headers, 'Subject');
       const date = parseHeader(headers, 'Date');
@@ -197,13 +217,15 @@ export async function scanGmailSenders({
           existing.unsubscribeUrl = unsub.url;
         }
       } else {
+        const enriched = enrichServiceInfo(from.name, from.rootDomain);
+        if (enriched.isComboList) continue;
         sendersMap.set(key, {
           id: key,
           serviceName: from.name,
           senderEmail: from.email,
-          domain: from.rootDomain,
-          privacyEmail: `privacy@${from.rootDomain}`,
-          deleteUrl: `https://${from.rootDomain}/privacy`,
+          domain: enriched.domain || from.rootDomain,
+          privacyEmail: enriched.privacyEmail || `privacy@${from.rootDomain}`,
+          deleteUrl: enriched.deleteUrl || `https://${from.rootDomain}/privacy`,
           unsubscribeMailto: unsub.mailto,
           unsubscribeSubject: unsub.mailtoSubject,
           unsubscribeDomainMismatch: unsub.mailtoDomainMismatch,
