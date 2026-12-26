@@ -128,33 +128,36 @@ export function buildRiskGraph({ csvText = '', accounts = null, breachedDomains 
     let riskPoints = 0;
     const reasons = [];
 
+    // Power-law blast-radius weighting: a bank/email/identity takeover is ~50-100x worse than a dormant forum.
     if (CROWN_TIERS.has(item.tier)) {
-      riskPoints += item.baseWeight;
+      riskPoints += Math.round((item.baseWeight * item.baseWeight) / 4); // 90..100 -> 2025..2500
       reasons.push(`High-value ${item.tier.replace('_', ' ')} account`);
+    } else if (item.tier === 'work' || item.tier === 'commerce') {
+      riskPoints += Math.round((item.baseWeight * item.baseWeight) / 10); // 55..80 -> 302..640
     } else {
-      riskPoints += Math.round(item.baseWeight * 0.5);
+      riskPoints += Math.max(8, Math.round(item.baseWeight * 0.5)); // standard -> 10
     }
 
     if (reused && cluster.touchesCrownJewel) {
-      riskPoints += 60;
+      riskPoints += CROWN_TIERS.has(item.tier) ? 900 : 120;
       reasons.push(`Reused password shared with a Crown Jewel (${cluster.count} sites)`);
     } else if (reused) {
-      riskPoints += Math.min(35, cluster.count * 8);
+      riskPoints += CROWN_TIERS.has(item.tier) ? 400 : 12;
       reasons.push(`Password reused across ${cluster.count} sites`);
     }
 
     if (item.breached) {
-      riskPoints += 45;
+      riskPoints += CROWN_TIERS.has(item.tier) ? 800 : 40;
       reasons.push('Domain appeared in known data breach');
     }
 
     if (item.weak) {
-      riskPoints += 15;
+      riskPoints += CROWN_TIERS.has(item.tier) ? 300 : 5;
       reasons.push('Below 15-char NIST 2025 passphrase standard');
     }
 
     if (item.supportsPasskey) {
-      riskPoints += 10;
+      riskPoints += CROWN_TIERS.has(item.tier) ? 200 : 60;
       reasons.push('Supports 1-click Passkey upgrade');
     }
 
