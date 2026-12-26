@@ -3,10 +3,11 @@
 **Disappear** is a 100% local, zero-server-storage privacy toolkit ("an invisibility cloak for your digital footprint"). Follow these rules whenever running, automating, or modifying this repository on a user's behalf.
 
 ## 1. Non-Negotiable Privacy & Safety Invariants
-- **Zero Server Storage:** Never add a remote database, cloud sync, analytics, or telemetry. All UI state stays strictly in the user's browser (`localStorage`), and Gmail OAuth tokens stay strictly in JavaScript RAM (`src/services/googleAuth.js`).
-- **Never Persist or Print Secrets:** Never log, commit, or echo raw passwords, Gmail OAuth tokens, or `HIBP_API_KEY` values. Password breach checks MUST use SHA-1 k-Anonymity (sending only the first 5 hex characters).
-- **Mandatory Human Confirmation Before Sending:** Never autonomously send unsubscribe or GDPR/CCPA deletion emails without showing the user the exact recipient list and getting explicit confirmation first.
-- **No CAPTCHA Bypassing:** Never attempt to solve or bypass CAPTCHAs on data broker opt-out portals—open or hand the direct opt-out URL to the user.
+- **Zero Server Storage:** Never add a remote database, cloud sync, analytics, or telemetry. UI state stays strictly in the user's browser (`localStorage`) or local `~/.disappear/state.json` (`0600`), and Gmail OAuth tokens stay strictly in JavaScript RAM (`src/services/googleAuth.js`).
+- **Never Persist or Print Secrets:** Never log, commit, or echo raw passwords, Gmail OAuth tokens, or `HIBP_API_KEY` values. Password breach checks MUST use SHA-1 k-Anonymity (5-char prefix only), and Risk Graph triage MUST hash passwords immediately in-memory.
+- **Zero-Bounce Privacy Contacts:** NEVER fabricate `privacy@<domain>` addresses. Only use verified emails from `playbooks/sites.json`, `backend/directory.js`, or live `verifyPrivacyContact()` (DNS MX + official privacy page scrape); otherwise mark `removalChannel: 'portal_only'`.
+- **Mandatory Human Confirmation:** Never autonomously send Gmail messages or auto-submit browser forms (`autoSubmit: false`, `humanConfirmRequired: true` in `cli/autopilot.js`).
+- **No CAPTCHA Bypassing:** Never attempt to solve or bypass CAPTCHAs or 2FA gates—pause and hand control to the user.
 
 ## 2. Quick-Start Commands for Agents
 
@@ -15,40 +16,54 @@
 npm install
 npm run build
 npm start
-# Serves on http://localhost:8080 (bound strictly to 127.0.0.1 locally)
+# Serves on http://127.0.0.1:8080
 ```
 
-### Run Headless CLI Commands (Structured `--json` Output)
-Agents can operate Disappear directly from the terminal without opening a browser:
+### Headless CLI Commands (`--json` on every command)
 ```bash
-# 1. Scan an email address for known breaches + matched deletion URLs & privacy emails
-node cli/disappear.js scan "user@example.com" --json
+# 1. Scan an email address for live breaches (deduped, combo-lists separated, verified contacts only)
+node cli/disappear.js scan "user@example.com" --save --json
 
-# 2. List all 12 major people-search data brokers with opt-out URLs & privacy emails
+# 2. Query open-source verified Site Playbooks (Passkeys, Change Password, Deletion, Verified Privacy Emails)
+node cli/disappear.js playbooks --json
+node cli/disappear.js playbooks github.com --json
+
+# 3. Minimum-Cut Risk Graph: collapse 100+ compromised/reused passwords into top ~5-12 actions + HTML triage sheet
+node cli/disappear.js triage-csv ./passwords.csv --html ./triage.html --json
+
+# 4. Human-in-the-loop Local Browser Autopilot (dry-run JSON plan or interactive Playwright/browser queue)
+node cli/disappear.js autopilot --csv ./passwords.csv --limit 10 --dry-run --json
+node cli/disappear.js autopilot --domains "github.com,dropbox.com,radaris.com" --playwright
+
+# 5. Web Mentions, Google De-Index Radar & Dark Web Neutralization Kit
+node cli/disappear.js mentions --name "Full Name" --email "user@example.com" --city "City" --html ./mentions.html --json
+node cli/disappear.js mentions --urls "https://www.whitepages.com/name/..." --verify --json
+
+# 6. List 12 major people-search data brokers & draft GDPR/CCPA deletion letters
 node cli/disappear.js brokers --json
-
-# 3. Generate a GDPR Art. 17 / CCPA §1798.105 legal deletion request
 node cli/disappear.js draft --service "Whitepages" --email "user@example.com" --framework combined --json
 
-# 4. Fetch the critical security findings checklist (change password, rotate key, delete OAuth, lock PII)
+# 7. Critical security checklist & zero-knowledge password CSV audit
 node cli/disappear.js checklist --json
-
-# 5. Zero-knowledge password reuse & breach audit on a local password manager CSV export
-#    (never prints raw passwords; sends only 5-char SHA-1 prefixes to HIBP)
-node cli/disappear.js audit-csv ./passwords.csv --json
+node cli/disappear.js audit-csv ./passwords.csv --offline --json
 ```
 
 ### Verification Command
-Before finishing any code change, run the full build + functional/security eval suite:
+Before concluding any change, run the full build + 30-case functional/security eval suite:
 ```bash
 npm run verify
-# Runs: syntax checks + Vite production build + deterministic evals (evals/run_evals.js)
+# Runs: syntax checks + Vite production build + evals/run_evals.js + evals/hard_evals.js (30 tests)
 ```
 
 ## 3. Repository Layout
-- `server.js` — Local Express server (`127.0.0.1:8080`) serving `dist/` and stateless `/api/scan`, `/api/brokers`, `/api/oauth/parse`, `/api/health`.
-- `backend/directory.js` — Curated data broker & frequently breached service deletion directory + severity classifier.
-- `cli/disappear.js` — Headless JSON-capable CLI for AI agents and scripts.
-- `src/services/googleAuth.js` — Client-side GSI OAuth 2.0 token manager (in-memory only, `gmail.readonly` + `gmail.send`).
-- `src/services/gmailClient.js` — Browser-direct Gmail header scanner & confirmed email sender.
-- `src/components/` — Modular React UI (`GmailCleanupPanel`, `MissionsPanel`, `PasswordAuditPanel`, `PiiRadarPanel`, `OAuthAuditPanel`, `DeletionModal`, `BulkDeletionModal`).
+- `server.js` — Local Express server (`127.0.0.1:8080`) with DNS-rebinding/CSRF protection, serving `dist/` and stateless `/api/scan`, `/api/brokers`, `/api/playbooks`, `/api/risk-graph`, `/api/mentions`, `/api/oauth/parse`, `/api/state`, `/api/health`.
+- `playbooks/sites.json` — Open-source verified Site Playbooks registry (MIT).
+- `backend/playbooks.js` — Playbook loader, alias resolver, and domain risk-tier classifier.
+- `backend/riskGraph.js` — Power-law Minimum-Cut Identity Risk Graph engine + standalone HTML triage renderer.
+- `backend/mentionsRadar.js` — OSINT mention dorks, Google De-Index URL classifier, and Dark Web Neutralization Kit.
+- `backend/privacyVerifier.js` — Live DNS MX + official privacy-policy email verifier (zero guessing).
+- `backend/directory.js` — Curated data broker & breach directory, combo-list detector, and domain deduplicator.
+- `cli/disappear.js` & `cli/autopilot.js` — Headless `--json` CLI and local human-in-the-loop Browser Autopilot runner.
+- `shared/csv.js` — Shared RFC 4180 CSV parser, registrable domain extractor, and strict HTTPS URL sanitizer.
+- `src/components/` — Modular React UI (`GmailCleanupPanel`, `MissionsPanel`, `PasswordAuditPanel`, `WebMentionsPanel`, `PiiRadarPanel`, `OAuthAuditPanel`, `DeletionModal`, `BulkDeletionModal`).
+- `evals/run_evals.js` & `evals/hard_evals.js` — 30 deterministic functional, privacy, red-team, and regression evals.

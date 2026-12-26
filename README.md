@@ -6,54 +6,54 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-141413?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/storage-100%25%20local-15803D?style=flat-square" alt="100% Local Storage" />
   <img src="https://img.shields.io/badge/server%20database-none-141413?style=flat-square" alt="Zero Server Database" />
+  <img src="https://img.shields.io/badge/evals-30%2F30%20passing-15803D?style=flat-square" alt="30/30 Evals Passing" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-57564F?style=flat-square" alt="Node 20+" />
 </p>
 
 <h3 align="center">
-  Your invisibility cloak for the internet — a 100% local privacy toolkit to find breached accounts, audit reused passwords, unsubscribe from Gmail senders, and fire off GDPR / CCPA deletion requests without saving a single byte on anyone's server.
+  Your invisibility cloak for the internet — a 100% local, agent-native privacy toolkit to find breached accounts, collapse 100+ compromised passwords into a ~10-action Minimum-Cut plan, revoke unused Google OAuth apps, de-index public web mentions, and fire off verified GDPR / CCPA deletion requests without saving a single byte on anyone's server.
 </h3>
 
 ---
 
 ## Why Disappear?
 
-Every time you sign up for a random website, enter a sweepstakes, or click "Sign in with Google," you leave another glowing breadcrumb across the web—and most "data removal" services ask you to hand over your full identity to *yet another* cloud database just to clean it up.
+Every time you sign up for a website, connect an OAuth app, or reuse an old password, you leave another glowing breadcrumb across the web. Most "data removal" tools ask you to hand over your full identity to *yet another* cloud database—and password managers dump "134 compromised passwords" on you with zero prioritization.
 
-**Disappear is the magical cloak you throw over your digital footprint:** it runs locally on your own machine (`localhost`), keeps every bit of state strictly inside your own browser, talks directly from your browser to Gmail using a temporary in-memory OAuth token, and turns locking down your privacy into a gamified checklist from **Wide Open** to **Mischief Managed**.
+**Disappear is the cloak you throw over your digital footprint:** it runs locally on `127.0.0.1:8080`, never guesses unverified `privacy@` emails, hashes passwords strictly in-memory, and works equally well as a **human Web UI** or a **headless `--json` CLI for AI agents**.
 
 ---
 
-## Features
+## Core Capabilities
 
 | Module | What it does |
 | :--- | :--- |
-| **Gmail Cleanup** | Connects directly from your browser to Gmail (`gmail.readonly` + `gmail.send`). Scans message headers for `List-Unsubscribe` links and old signups, lets you unsubscribe in one click, and sends formal **GDPR Art. 17 / CCPA §1798.105** deletion emails directly from your account—always after an explicit confirmation dialog. |
-| **Live Breach Scanner** | Checks any email address against live public breach records (XposedOrNot + optional Have I Been Pwned v3 API key), matches official account-deletion portals and privacy team emails, and queues everything for removal. |
-| **Bulk Deletion & 30-Day Timers** | Select multiple breaches, data brokers, or unused OAuth apps to send a single **BCC legal deletion blast** or step through individual portals. Automatically tracks statutory 30-day compliance deadlines and exports a timestamped CSV audit log. |
-| **Zero-Knowledge Password Audit** | Check any password against known breaches using client-side SHA-1 k-Anonymity (only the first 5 hash characters leave your browser). Drop a CSV export from **Google/Chrome Passwords, Apple Passwords, 1Password, Bitwarden, or LastPass** to map every reused password cluster and compromised login locally. |
-| **Public PII Radar & Data Brokers** | Maps every leaked PII category across your breaches, generates 1-click live checks across Google, paste/code leak dorks, and 12 major people-search brokers (Whitepages, Spokeo, BeenVerified, TruePeopleSearch, Radaris, LexisNexis, and more). |
-| **Unused Google OAuth Apps** | 1-click launcher for Google Account Third-Party Connections + Gmail discovery searches (`>1 year` / `>2 years` signups), dormancy tagging (`Unused 90+ days`, `Unused 1+ year`), and bulk data-deletion requests. |
-| **Gamified Critical Checklist** | Earn XP, unlock 6 security milestones, and level up your **Shield Score (0–100)** from `Wide Open` → `Under the Cloak` → `Mischief Managed` as you check off critical fixes: **Change password**, **Rotate key**, **Delete OAuth token**, **Delete data**, and **Lock down PII**. |
+| **Live Breach Scanner (Zero-Bounce)** | Checks any email against live public breach feeds (XposedOrNot + optional HIBP v3 key), deduplicates overlapping domain breaches (e.g., `Twitter` + `Twitter-Scraped` → `x.com`), excludes un-deletable combo-list dumps (`Naz.API`, `Cit0day`, `Collection-1`), and routes only **verified** privacy emails or official deletion portals (never guesses `privacy@<domain>`). |
+| **Minimum-Cut Risk Graph** | Solves password alert fatigue. Drop a Chrome, Apple, 1Password, Bitwarden, or LastPass CSV export locally: hashes passwords in-memory with SHA-256 (zero raw passwords ever stored or sent), applies **power-law blast-radius weighting**, and finds the **~5–12 Crown Jewel & Passkey actions that eliminate 80%+ of your real-world takeover risk**—routing dormant breached sites to *Delete Instead of Change* and pruning `localhost`/router noise. |
+| **Open-Source Verified Site Playbooks** | Community-maintained JSON registry ([`playbooks/sites.json`](playbooks/sites.json)) of verified `passkeyUrl`, `changePasswordUrl`, `deleteUrl`, `verifiedPrivacyEmail`, and `removalChannel` metadata consumable by any human or AI agent. |
+| **Local Browser Autopilot** | Human-in-the-loop PR-review queue (`disappear autopilot`) that walks through your top Minimum-Cut sites in a visible local Playwright browser (with a floating HUD) or your default browser—always pausing for your manual Touch ID / Passkey / Save confirmation (`autoSubmit: false`). |
+| **Web Mentions & Google De-Index Radar** | Generates targeted OSINT search queries across data brokers, PDFs, old articles, forums, and paste leaks; classifies pasted URLs into **Google Results About You** (expanded 2026 for contact info & Gov IDs), **Google Refresh Outdated Content**, or **verified site-owner erasure drafts**; and ships a **Dark Web Neutralization Kit** replacing Google's discontinued Dark Web Report. |
+| **Gmail Cleanup & Bulk Deletion** | Connects directly from your browser to Gmail (`gmail.readonly` + `gmail.send`, token strictly in RAM). Unsubscribes in one click, detects stale Google OAuth grants, sends confirmed **GDPR Art. 17 / CCPA §1798.105** deletion blasts, and tracks 30-day statutory compliance timers. |
+| **Gamified Critical Checklist** | Earn XP, unlock milestones, and level up your **Shield Score (0–100)** from `Wide Open` → `Under the Cloak` → `Mischief Managed`. |
 
 ---
 
 ## Privacy & Security Architecture
 
-Disappear is designed so you never have to trust a remote server with your personal data:
-
 ```mermaid
 flowchart LR
-  B["Your Browser (Local Only)"] -->|"Metadata & confirmed sends (in-memory OAuth token)"| G["Gmail API (Google)"]
-  B -->|"First 5 chars of SHA-1 only (k-Anonymity)"| P["HIBP Pwned Passwords"]
-  B -->|"Email breach lookup only (never logged)"| L["Local Express Server (127.0.0.1:8080)"]
-  L -->|"Public breach query"| X["XposedOrNot / Optional HIBP"]
-  B -.->|"Checklist & queue saved locally"| S["Browser localStorage (1-click Wipe)"]
+  B["Your Browser / CLI (Local Only)"] -->|"Metadata & confirmed sends (RAM-only OAuth token)"| G["Gmail API (Google)"]
+  B -->|"5-char SHA-1 prefix only (k-Anonymity)"| P["HIBP Pwned Passwords"]
+  B -->|"Stateless local API (127.0.0.1:8080)"| L["Local Express Server"]
+  L -->|"Public breach lookup (never logged)"| X["XposedOrNot / Optional HIBP"]
+  L -->|"DNS MX + official privacy page check"| V["Zero-Bounce Privacy Verifier"]
+  B -.->|"Local state only (1-click Hold-to-Wipe)"| S["Browser localStorage / ~/.disappear/state.json"]
 ```
 
-- **Zero remote database:** No Firestore, no Postgres, no analytics, no telemetry.
-- **In-memory OAuth tokens only:** Gmail access tokens live strictly in JavaScript RAM and are wiped on disconnect, refresh, or **Wipe local**—never written to `localStorage`, `sessionStorage`, or cookies.
-- **Explicit send confirmation:** Every Gmail `messages/send` call requires you to review the exact recipient list and click **Confirm & Send**.
-- **Zero-knowledge passwords:** Password CSVs are parsed 100% client-side; raw passwords never leave your browser.
+- **Zero remote database:** No cloud DB, no analytics, no telemetry.
+- **Zero-bounce contact verification:** [`backend/privacyVerifier.js`](backend/privacyVerifier.js) checks DNS MX records and scrapes official privacy policy paths instead of fabricating `privacy@<domain>` addresses.
+- **Strict localhost hardening:** Express binds strictly to `127.0.0.1:8080` with `Host`/`Origin`/`Sec-Fetch-Site` DNS-rebinding & CSRF protection, strict CSP (`frame-ancestors 'none'`), and RFC 2822 CRLF header-injection blocking.
+- **Zero-knowledge passwords:** Raw passwords never leave your machine, never print to stdout, and never appear in JSON or HTML triage reports.
 
 ---
 
@@ -74,7 +74,7 @@ Open **http://localhost:8080** in your browser.
 For hot-reload development:
 
 ```bash
-# Terminal 1 — local API server on :8080
+# Terminal 1 — local API server on 127.0.0.1:8080
 npm start
 
 # Terminal 2 — Vite dev server on :5173 (proxies /api to :8080)
@@ -83,55 +83,82 @@ npm run dev
 
 ---
 
-## Hand Off to Your AI Agent
+## Headless CLI & AI Agent Handoff
 
-Disappear ships with [`AGENTS.md`](AGENTS.md), [`llms.txt`](llms.txt), and a headless `--json` CLI so you can hand it straight to **Claude Code, Antigravity, Cursor, Codex, or OpenCode**.
-
-Paste this prompt into your agent:
-
-> Clone `https://github.com/agavish/disappear`, read `AGENTS.md`, run a breach scan on `you@example.com` using `node cli/disappear.js scan ... --json`, draft GDPR/CCPA deletion requests for every finding, and start the local web UI on `http://localhost:8080` so I can review and confirm before anything is sent.
-
-### Headless Agent CLI (`--json` on every command)
+Disappear ships with [`AGENTS.md`](AGENTS.md), [`llms.txt`](llms.txt), and a `--json` CLI designed for **Antigravity, Claude Code, Cursor, Codex, and OpenCode**:
 
 ```bash
-# Scan live breaches + match deletion URLs & privacy contacts
-node cli/disappear.js scan you@example.com --json
+# 1. Scan live breaches (deduped, combo-lists separated, zero guessed emails)
+node cli/disappear.js scan you@example.com --save --json
 
-# List all 12 major people-search data brokers
+# 2. Minimum-Cut Risk Graph: turn 100+ compromised passwords into a 1-page HTML triage sheet
+node cli/disappear.js triage-csv ./chrome-passwords.csv --html ./triage.html
+
+# 3. Human-in-the-loop Local Browser Autopilot (Playwright or default browser, autoSubmit=false)
+node cli/disappear.js autopilot --csv ./chrome-passwords.csv --limit 10 --playwright
+node cli/disappear.js autopilot --domains "github.com,dropbox.com,radaris.com" --dry-run --json
+
+# 4. Query Open-Source Verified Site Playbooks
+node cli/disappear.js playbooks --json
+node cli/disappear.js playbooks github.com --json
+
+# 5. Web Mentions, Google De-Index Radar & Dark Web Neutralization Kit
+node cli/disappear.js mentions --name "Your Name" --email "you@example.com" --city "Your City" --html ./mentions.html
+node cli/disappear.js mentions --urls "https://www.whitepages.com/name/...,https://oldblog.example/post" --verify --json
+
+# 6. List 12 major people-search data brokers & draft GDPR/CCPA letters
 node cli/disappear.js brokers --json
-
-# Generate a GDPR Art. 17 / CCPA deletion letter + Gmail compose link
 node cli/disappear.js draft --service "Whitepages" --email "you@example.com" --json
 
-# Fetch the 8 critical security findings (passwords, keys, OAuth, PII)
+# 7. Zero-knowledge password CSV audit & critical checklist
+node cli/disappear.js audit-csv ./passwords.csv --offline --json
 node cli/disappear.js checklist --json
-
-# Zero-knowledge local password reuse & breach audit (never prints raw passwords)
-node cli/disappear.js audit-csv ./passwords.csv --json
-
-# Run the full build + functional/privacy/security eval suite
-npm run verify
 ```
+
+---
+
+## Local HTTP API (`127.0.0.1:8080`)
+
+| Endpoint | Method | Purpose |
+| :--- | :--- | :--- |
+| `/api/health` | `GET` | Health check (`{ ok: true }`) |
+| `/api/scan` | `POST` | Live breach scan (`{ email }`, optional `x-hibp-api-key` header) |
+| `/api/brokers` | `GET` | 12 curated people-search data brokers with verified contacts/portals |
+| `/api/playbooks` | `GET` | Full verified Site Playbooks registry (`playbooks/sites.json`) |
+| `/api/playbooks/:domain` | `GET` | Single domain playbook lookup (supports aliases like `twitter.com` → `x.com`) |
+| `/api/risk-graph` | `POST` | Stateless in-memory Minimum-Cut Identity Risk Graph (`{ csvText \| accounts, breachedDomains }`) |
+| `/api/mentions` | `POST` | OSINT mention dorks, URL removal routing & Dark Web Neutralization Kit |
+| `/api/oauth/parse` | `POST` | Extracts structured third-party app entries from pasted Google Connections text |
+| `/api/state` | `GET/PUT/DELETE` | Local CLI ↔ Web UI bridge (`~/.disappear/state.json`, `0600` permissions) |
 
 ---
 
 ## Optional: Connect Your Gmail (Client-Side OAuth)
 
-Because Disappear runs locally on your own machine with no backend OAuth proxy, you provide your own **public Google OAuth 2.0 Web Client ID** (no client secret is needed or used):
+Because Disappear runs locally with no backend OAuth proxy, you supply your own **public Google OAuth 2.0 Web Client ID** (no client secret is needed):
 
-1. Open [Google Cloud Console → Auth → Clients](https://console.cloud.google.com/auth/clients) and create an **OAuth 2.0 Client ID** of type **Web application**.
-2. Under **Authorized JavaScript origins**, add:
-   - `http://localhost:8080`
-   - `http://localhost:5173` (if using `npm run dev`)
-3. Enable the **Gmail API** (`gmail.googleapis.com`) in your Google Cloud project.
-4. Under [Auth → Audience](https://console.cloud.google.com/auth/audience), add your Gmail address as a **Test User** (if your app is in Testing mode).
-5. Copy `.env.example` to `.env` and set your Client ID (then rebuild with `npm run build`), **or** paste the Client ID directly inside the **Gmail Cleanup** tab in the app:
+1. Open [Google Cloud Console → Auth → Clients](https://console.cloud.google.com/auth/clients) and create an **OAuth 2.0 Client ID** (**Web application**).
+2. Under **Authorized JavaScript origins**, add `http://localhost:8080` (and `http://localhost:5173` for `npm run dev`).
+3. Enable the **Gmail API** (`gmail.googleapis.com`) and add your email as a **Test User** under [Auth → Audience](https://console.cloud.google.com/auth/audience).
+4. Copy `.env.example` to `.env` and set `VITE_GOOGLE_CLIENT_ID=...` (then `npm run build`), or paste it directly in the **Gmail Cleanup** tab.
+
+---
+
+## Verification & Evals (`30 / 30` Passing)
+
+Run the full syntax check, Vite production build, functional evals, and adversarial red-team eval suite:
 
 ```bash
-cp .env.example .env
-# Edit .env:
-# VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+npm run verify
 ```
+
+Includes tests for MIME CRLF injection, `List-Unsubscribe` XSS/spoofing, 1,000-row hostile RFC 4180 CSV zero-password-leak stress tests, DNS-rebinding/CSRF server defenses, zero-bounce contact invariants, Playbook schema validation, Minimum-Cut Risk Graph power-law math, Autopilot `autoSubmit=false` invariants, and Web Mentions URL sanitization.
+
+---
+
+## Contributing Verified Site Playbooks
+
+Help expand the open-source privacy registry! See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the `playbooks/sites.json` schema and zero-bounce verification checklist.
 
 ---
 
@@ -143,18 +170,8 @@ cp .env.example .env
   <img src="public/assets/logo.jpg" alt="Disappear App Icon" width="64" />
 </p>
 
-- **Cover banner:** [`public/assets/cover.jpg`](public/assets/cover.jpg)
-- **Vector favicon & brand mark:** [`public/favicon.svg`](public/favicon.svg)
-- **App icon:** [`public/assets/logo.jpg`](public/assets/logo.jpg)
+- **Cover banner:** [`public/assets/cover.jpg`](public/assets/cover.jpg) · **SVG mark:** [`public/favicon.svg`](public/favicon.svg) · **App icon:** [`public/assets/logo.jpg`](public/assets/logo.jpg)
 - **Palette:** Warm Alabaster `#F7F6F2` · Obsidian Ink `#141413` · Forest Pine `#15803D` · Signal Crimson `#B91C1C` · Warm Ochre `#B45309`
-
----
-
-## Tech Stack
-
-- **Frontend:** React 19, Vite 6, Tailwind CSS v4, Lucide Icons, Google Identity Services (GSI)
-- **Local Server:** Express 4 (bound to `127.0.0.1:8080` locally)
-- **Zero Cloud Dependencies:** Runs completely offline for password CSV audits, checklist tracking, and local queue management
 
 ---
 

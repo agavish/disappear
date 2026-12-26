@@ -1,24 +1,34 @@
 # Disappear
 
-> Throw an invisibility cloak over your digital footprint — a 100% local, zero-server-storage privacy toolkit for breach scanning, browser-direct Gmail unsubscribing & GDPR/CCPA deletion requests, zero-knowledge password audits, and gamified security checklists.
+> Throw an invisibility cloak over your digital footprint — a 100% local, zero-server-storage, agent-native privacy toolkit for breach scanning, Minimum-Cut password triage, verified Site Playbooks, local human-in-the-loop browser autopilot, Web Mentions / Google De-Index radar, and browser-direct Gmail cleanup.
 
 ## Agent Quick Start
-- Install & run web app locally: `npm install && npm run build && npm start` (http://localhost:8080)
-- Verify build & syntax: `npm run check && npm run build`
+- Install & run web app locally: `npm install && npm run build && npm start` (http://127.0.0.1:8080)
+- Run full build + 30-case eval suite: `npm run verify`
 - Headless CLI (supports `--json` on every command):
-  - `node cli/disappear.js scan <email> --json`
+  - `node cli/disappear.js scan <email> [--save] --json`
+  - `node cli/disappear.js playbooks [domain] --json`
+  - `node cli/disappear.js triage-csv <passwords.csv> [--html out.html] --json`
+  - `node cli/disappear.js autopilot (--csv <file> | --domains <a,b>) [--limit 15] [--playwright] [--dry-run] --json`
+  - `node cli/disappear.js mentions --name "<name>" [--email <e>] [--city <c>] [--urls "<u1,u2>"] [--verify] [--html out.html] --json`
   - `node cli/disappear.js brokers --json`
   - `node cli/disappear.js draft --service "<name>" --email "<email>" --framework combined|gdpr|ccpa --json`
   - `node cli/disappear.js checklist --json`
-  - `node cli/disappear.js audit-csv <passwords.csv> --json`
+  - `node cli/disappear.js audit-csv <passwords.csv> [--offline] --json`
 
 ## Local HTTP API (127.0.0.1:8080)
 - `GET /api/health` -> `{ ok: true }`
 - `GET /api/brokers` -> `{ brokers: [...] }`
-- `POST /api/scan` `{ email }` (optional header `x-hibp-api-key`) -> live breach scan enriched with deletion URLs & privacy emails
+- `GET /api/playbooks` -> `{ schemaVersion, license, count, sites: [...] }`
+- `GET /api/playbooks/:domain` -> `{ playbook: { ... } }`
+- `POST /api/scan` `{ email }` (optional header `x-hibp-api-key`) -> deduped live breach scan (combo-lists separated, zero guessed emails)
+- `POST /api/risk-graph` `{ csvText | accounts, breachedDomains }` -> power-law Minimum-Cut Identity Risk Graph (passwords hashed in-memory, never stored)
+- `POST /api/mentions` `{ fullName, email, city, company, urls, hasPii, isDeletedOnSource, verifyContact }` -> OSINT dorks, Google De-Index URL classification & Dark Web Neutralization Kit
 - `POST /api/oauth/parse` `{ text }` -> extracts structured third-party app entries from pasted Google Connections text
+- `GET|PUT|DELETE /api/state` -> local CLI <-> Web UI bridge (`~/.disappear/state.json`)
 
 ## Hard Rules
 - Never store user emails, passwords, or OAuth tokens on a remote server.
-- Never send Gmail messages without explicit human confirmation of the recipient list.
-- See `AGENTS.md` for full agent operating rules.
+- Never fabricate unverified `privacy@<domain>` emails; mark `portal_only` if no verified email exists.
+- Never send Gmail messages or auto-submit browser forms without explicit human confirmation.
+- See `AGENTS.md` and `CONTRIBUTING.md` for full rules.
