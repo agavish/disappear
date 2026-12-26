@@ -331,7 +331,13 @@ function normalizeKey(str) {
 export function enrichServiceInfo(serviceName, rawDomain = '') {
   const key = normalizeKey(serviceName);
   const domainKey = normalizeKey(rawDomain);
+  const brokerMatch = DATA_BROKERS.find(
+    (b) =>
+      normalizeKey(b.serviceName) === key ||
+      (domainKey && normalizeKey(b.domain) === domainKey)
+  );
   const matched =
+    brokerMatch ||
     SERVICE_DIRECTORY[key] ||
     SERVICE_DIRECTORY[domainKey] ||
     Object.entries(SERVICE_DIRECTORY).find(
