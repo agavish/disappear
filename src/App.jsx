@@ -167,8 +167,19 @@ export default function App() {
         headers,
         body: JSON.stringify({ email: targetEmail }),
       });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Could not complete the breach check.');
+      const rawText = await resp.text();
+      let data = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+      if (!resp.ok || !data) {
+        throw new Error(
+          data?.error ||
+            `Breach lookup could not be reached (HTTP ${resp.status}). Check your network or try again.`
+        );
+      }
       setScanResult(data);
       setActiveTab('scan');
 
