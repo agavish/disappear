@@ -8,11 +8,14 @@
     "type": "git",
     "url": "https://github.com/agavish/disappear.git"
   },
+  "bin": {
+    "disappear": "./cli/disappear.js"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "start": "node server.js",
-    "check": "node --check server.js && node --check backend/directory.js"
+    "check": "node --check server.js && node --check backend/directory.js && node --check cli/disappear.js"
   },
   "dependencies": {
     "express": "^4.21.2",

@@ -1,0 +1,354 @@
+#!/usr/bin/env node
+/**
+ * Disappear — Agent-Friendly Local CLI
+ * Structured JSON output (--json) for autonomous AI agents & terminal workflows.
+ * 100% local: never stores personal data, never logs raw passwords or API keys.
+ */
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { DATA_BROKERS, enrichServiceInfo, classifySeverity } from '../backend/directory.js';
+
+const args = process.argv.slice(2);
+const command = args[0] || 'help';
+const jsonMode = args.includes('--json');
+
+function getFlag(name, fallback = '') {
+  const idx = args.indexOf(`--${name}`);
+  if (idx !== -1 && args[idx + 1] && !args[idx + 1].startsWith('--')) {
+    return args[idx + 1];
+  }
+  return fallback;
+}
+
+function output(data, humanFormatter) {
+  if (jsonMode) {
+    process.stdout.write(`${JSON.stringify(data, null, 2)}\n`);
+  } else {
+    humanFormatter(data);
+  }
+}
+
+function buildErasureLetter({ framework = 'combined', serviceName, email, fullName = '' }) {
+  const today = new Date().toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const sender = fullName ? `${fullName} (${email})` : email;
+
+  if (framework === 'gdpr') {
+    return {
+      subject: `GDPR Article 17 Erasure Request — ${email}`,
+      body: `Date: ${today}\n\nTo the Data Protection Officer / Privacy Team at ${serviceName},\n\nI am formally exercising my Right to Erasure under GDPR Article 17. Please permanently delete all personal data associated with ${email} and confirm completion in writing within 30 days.\n\nSincerely,\n${sender}`,
+    };
+  }
+  if (framework === 'ccpa') {
+    return {
+      subject: `CCPA / CPRA Right to Delete Request — ${email}`,
+      body: `Date: ${today}\n\nTo the Privacy Team at ${serviceName},\n\nPursuant to Cal. Civ. Code § 1798.105 (CCPA/CPRA), please permanently delete all personal information associated with ${email}, instruct third-party processors to do the same, and confirm completion in writing.\n\nSincerely,\n${sender}`,
+    };
+  }
+  return {
+    subject: `Formal Data Deletion & Account Erasure Request — ${email}`,
+    body: `Date: ${today}\n\nTo the Privacy Team / Data Protection Officer at ${serviceName},\n\nI am submitting a formal request to permanently delete my account and erase all personal data associated with ${email} under applicable privacy laws (including GDPR Article 17 and CCPA/CPRA §1798.105).\n\nPlease confirm completion in writing to ${email} within 30 days.\n\nThank you,\n${sender}`,
+  };
+}
+
+const ESSENTIAL_CHECKLIST = [
+  { id: 'change_leaked_passwords', category: 'change_password', severity: 'critical', xp: 100, title: 'Change reused or leaked passwords on main accounts', actionUrl: 'https://passwords.google.com/checkup/start' },
+  { id: 'enable_passkeys_2fa', category: 'change_password', severity: 'critical', xp: 100, title: 'Turn on Passkeys or 2-Step Verification on Google Account', actionUrl: 'https://myaccount.google.com/signinoptions/two-step-verification' },
+  { id: 'rotate_api_ssh_keys', category: 'rotate_key', severity: 'critical', xp: 100, title: 'Rotate personal API keys, SSH keys, and GitHub tokens', actionUrl: 'https://github.com/settings/tokens' },
+  { id: 'rotate_backup_codes', category: 'rotate_key', severity: 'high', xp: 75, title: 'Generate fresh 2FA backup codes and store offline', actionUrl: 'https://myaccount.google.com/security' },
+  { id: 'delete_unused_oauth', category: 'delete_oauth', severity: 'high', xp: 80, title: 'Delete Google OAuth tokens unused for 90+ days', actionUrl: 'https://myaccount.google.com/connections' },
+  { id: 'send_breach_deletions', category: 'delete_data', severity: 'high', xp: 90, title: 'Send GDPR/CCPA deletion requests to breached services', actionUrl: '' },
+  { id: 'opt_out_data_brokers', category: 'delete_data', severity: 'high', xp: 85, title: 'Opt out of top people-search data brokers', actionUrl: 'https://www.truepeoplesearch.com/removal' },
+  { id: 'google_results_about_you', category: 'lock_pii', severity: 'medium', xp: 60, title: 'Enable Google "Results About You" to hide phone/address from Search', actionUrl: 'https://myactivity.google.com/results-about-you' },
+];
+
+async function cmdScan() {
+  const email = (args[1] || getFlag('email')).trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    console.error('Usage: disappear scan <email> [--json]');
+    process.exit(1);
+  }
+
+  const hibpKey = (process.env.HIBP_API_KEY || '').trim();
+  const breachesMap = new Map();
+  const sources = [];
+
+  try {
+    const resp = await fetch(
+      `https://api.xposedornot.com/v1/breach-analytics?email=${encodeURIComponent(email)}`,
+      { headers: { 'User-Agent': 'DisappearCLI/1.0', Accept: 'application/json' } }
+    );
+    if (resp.ok) {
+      sources.push('XposedOrNot');
+      const data = await resp.json();
+      const details = data?.ExposedBreaches?.breaches_details;
+      if (Array.isArray(details)) {
+        for (const item of details) {
+          const name = String(item.breach || 'Unknown').trim();
+          const exposedData = String(item.xposed_data || '')
+            .split(/[;,]/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const enriched = enrichServiceInfo(name, item.domain || '');
+          breachesMap.set(name.toLowerCase(), {
+            serviceName: name,
+            domain: enriched.domain,
+            breachDate: item.xposed_date || 'Unknown',
+            exposedData,
+            severity: classifySeverity(exposedData),
+            deleteUrl: enriched.deleteUrl,
+            privacyEmail: enriched.privacyEmail,
+          });
+        }
+      }
+    } else if (resp.status === 404) {
+      sources.push('XposedOrNot');
+    }
+  } catch (err) {
+    if (!jsonMode) console.error('Warning: XposedOrNot unreachable:', err.message);
+  }
+
+  if (hibpKey) {
+    try {
+      const resp = await fetch(
+        `https://haveibeenpwned.com/api/v3/breachedaccount/${encodeURIComponent(email)}?truncateResponse=false`,
+        { headers: { 'hibp-api-key': hibpKey, 'user-agent': 'DisappearCLI/1.0' } }
+      );
+      if (resp.ok) {
+        sources.push('Have I Been Pwned');
+        const list = await resp.json();
+        for (const b of list) {
+          const name = String(b.Title || b.Name || 'Unknown').trim();
+          const exposedData = Array.isArray(b.DataClasses) ? b.DataClasses : ['Email'];
+          const enriched = enrichServiceInfo(name, b.Domain || '');
+          breachesMap.set(name.toLowerCase(), {
+            serviceName: name,
+            domain: enriched.domain,
+            breachDate: b.BreachDate || 'Unknown',
+            exposedData,
+            severity: classifySeverity(exposedData),
+            deleteUrl: enriched.deleteUrl,
+            privacyEmail: enriched.privacyEmail,
+          });
+        }
+      } else if (resp.status === 404) {
+        sources.push('Have I Been Pwned');
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const breaches = Array.from(breachesMap.values());
+  const result = {
+    email,
+    scannedAt: new Date().toISOString(),
+    sources,
+    breachCount: breaches.length,
+    breaches,
+  };
+
+  output(result, (r) => {
+    console.log(`\nDisappear Breach Scan — ${r.email}`);
+    console.log(`Sources: ${r.sources.join(', ') || 'None'} | Found: ${r.breachCount}\n`);
+    for (const b of r.breaches) {
+      console.log(`- [${b.severity.toUpperCase()}] ${b.serviceName} (${b.breachDate})`);
+      console.log(`  Exposed: ${b.exposedData.join(', ')}`);
+      console.log(`  Delete URL: ${b.deleteUrl}`);
+      if (b.privacyEmail) console.log(`  Privacy Email: ${b.privacyEmail}`);
+    }
+  });
+}
+
+function cmdBrokers() {
+  output({ count: DATA_BROKERS.length, brokers: DATA_BROKERS }, (r) => {
+    console.log(`\nData Brokers Directory (${r.count}):\n`);
+    for (const b of r.brokers) {
+      console.log(`- ${b.serviceName} (${b.domain}) | ${b.deleteUrl} | ${b.privacyEmail}`);
+    }
+  });
+}
+
+function cmdDraft() {
+  const serviceName = getFlag('service');
+  const email = getFlag('email');
+  const framework = getFlag('framework', 'combined');
+  const fullName = getFlag('name', '');
+
+  if (!serviceName || !email) {
+    console.error(
+      'Usage: disappear draft --service "Whitepages" --email "you@example.com" [--framework combined|gdpr|ccpa] [--name "Your Name"] [--json]'
+    );
+    process.exit(1);
+  }
+
+  const enriched = enrichServiceInfo(serviceName, '');
+  const letter = buildErasureLetter({ framework, serviceName, email, fullName });
+  const params = new URLSearchParams({
+    view: 'cm',
+    fs: '1',
+    to: enriched.privacyEmail,
+    su: letter.subject,
+    body: letter.body,
+  });
+
+  const payload = {
+    serviceName,
+    to: enriched.privacyEmail,
+    deleteUrl: enriched.deleteUrl,
+    framework,
+    subject: letter.subject,
+    body: letter.body,
+    gmailComposeUrl: `https://mail.google.com/mail/?${params.toString()}`,
+  };
+
+  output(payload, (p) => {
+    console.log(`\nTo: ${p.to || '(lookup privacy email)'}`);
+    console.log(`Direct Portal: ${p.deleteUrl}`);
+    console.log(`Subject: ${p.subject}\n`);
+    console.log(p.body);
+  });
+}
+
+function cmdChecklist() {
+  output({ count: ESSENTIAL_CHECKLIST.length, checklist: ESSENTIAL_CHECKLIST }, (r) => {
+    console.log(`\nDisappear Critical Security Checklist (${r.count} items):\n`);
+    for (const item of r.checklist) {
+      console.log(`[ ] (${item.severity.toUpperCase()} · +${item.xp} XP) ${item.title}`);
+      if (item.actionUrl) console.log(`    -> ${item.actionUrl}`);
+    }
+  });
+}
+
+async function cmdAuditCsv() {
+  const filePath = args[1];
+  if (!filePath || !fs.existsSync(filePath)) {
+    console.error('Usage: disappear audit-csv <path-to-passwords.csv> [--json]');
+    process.exit(1);
+  }
+
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) {
+    console.error('CSV file appears empty.');
+    process.exit(1);
+  }
+
+  const splitCsv = (line) => {
+    const out = [];
+    let cur = '';
+    let q = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (ch === '"') q = !q;
+      else if (ch === ',' && !q) {
+        out.push(cur.trim());
+        cur = '';
+      } else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+
+  const headers = splitCsv(lines[0]).map((h) => h.toLowerCase());
+  const nameIdx = headers.findIndex((h) => /name|title|service|site/.test(h));
+  const urlIdx = headers.findIndex((h) => /url|website|origin|uri/.test(h));
+  const passIdx = headers.findIndex((h) => /pass/.test(h));
+  if (passIdx === -1) {
+    console.error('Could not find a password column in CSV.');
+    process.exit(1);
+  }
+
+  // Group strictly by SHA-1 hash — raw passwords are never printed or returned
+  const groups = new Map();
+  let total = 0;
+  for (let i = 1; i < lines.length; i += 1) {
+    const cols = splitCsv(lines[i]);
+    const pw = cols[passIdx] || '';
+    if (!pw) continue;
+    total += 1;
+    const hash = crypto.createHash('sha1').update(pw).digest('hex').toUpperCase();
+    if (!groups.has(hash)) {
+      groups.set(hash, { length: pw.length, isWeak: pw.length < 10, pwnCount: 0, sites: [] });
+    }
+    groups.get(hash).sites.push((nameIdx !== -1 && cols[nameIdx]) || (urlIdx !== -1 && cols[urlIdx]) || `Row ${i}`);
+  }
+
+  // Zero-knowledge k-Anonymity check (up to 50 unique hashes)
+  const entries = Array.from(groups.entries()).slice(0, 50);
+  for (const [hash, info] of entries) {
+    try {
+      const prefix = hash.slice(0, 5);
+      const suffix = hash.slice(5);
+      const resp = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`);
+      if (resp.ok) {
+        const text = await resp.text();
+        for (const line of text.split(/\r?\n/)) {
+          const [h, c] = line.split(':');
+          if (h && h.trim().toUpperCase() === suffix) {
+            info.pwnCount = Number.parseInt(c, 10) || 1;
+            break;
+          }
+        }
+      }
+    } catch {
+      // ignore network hiccup
+    }
+  }
+
+  const all = Array.from(groups.values());
+  const report = {
+    totalAccounts: total,
+    uniquePasswords: all.length,
+    compromisedClusters: all.filter((g) => g.pwnCount > 0).map((g) => ({ pwnCount: g.pwnCount, sites: g.sites })),
+    reusedClusters: all.filter((g) => g.sites.length > 1).map((g) => ({ count: g.sites.length, sites: g.sites })),
+    weakPasswordGroups: all.filter((g) => g.isWeak).length,
+  };
+
+  output(report, (r) => {
+    console.log(`\nZero-Knowledge Password Audit (raw passwords never printed)`);
+    console.log(`Accounts: ${r.totalAccounts} | Compromised: ${r.compromisedClusters.length} | Reused clusters: ${r.reusedClusters.length} | Short (<10 chars): ${r.weakPasswordGroups}\n`);
+    for (const c of r.compromisedClusters) {
+      console.log(`! COMPROMISED (${c.pwnCount.toLocaleString()}x in breaches): ${c.sites.join(', ')}`);
+    }
+    for (const rc of r.reusedClusters) {
+      console.log(`~ REUSED (${rc.count} sites): ${rc.sites.join(', ')}`);
+    }
+  });
+}
+
+function cmdHelp() {
+  console.log(`
+Disappear CLI — Throw an invisibility cloak over your digital footprint (100% local)
+
+Commands:
+  disappear scan <email> [--json]                       Scan live breach feeds + match delete URLs & privacy emails
+  disappear brokers [--json]                            List 12 major data brokers with opt-out links & privacy emails
+  disappear draft --service <name> --email <e> [--json] Generate GDPR/CCPA deletion request (default: combined)
+  disappear checklist [--json]                          List critical security findings (passwords, keys, OAuth, PII)
+  disappear audit-csv <file.csv> [--json]               Zero-knowledge local password reuse & breach check (no raw passwords printed)
+  disappear help                                        Show this help
+`);
+}
+
+switch (command) {
+  case 'scan':
+    await cmdScan();
+    break;
+  case 'brokers':
+    cmdBrokers();
+    break;
+  case 'draft':
+    cmdDraft();
+    break;
+  case 'checklist':
+    cmdChecklist();
+    break;
+  case 'audit-csv':
+    await cmdAuditCsv();
+    break;
+  default:
+    cmdHelp();
+}

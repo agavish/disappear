@@ -83,6 +83,35 @@ npm run dev
 
 ---
 
+## Hand Off to Your AI Agent
+
+Disappear ships with [`AGENTS.md`](AGENTS.md), [`llms.txt`](llms.txt), and a headless `--json` CLI so you can hand it straight to **Claude Code, Antigravity, Cursor, Codex, or OpenCode**.
+
+Paste this prompt into your agent:
+
+> Clone `https://github.com/agavish/disappear`, read `AGENTS.md`, run a breach scan on `you@example.com` using `node cli/disappear.js scan ... --json`, draft GDPR/CCPA deletion requests for every finding, and start the local web UI on `http://localhost:8080` so I can review and confirm before anything is sent.
+
+### Headless Agent CLI (`--json` on every command)
+
+```bash
+# Scan live breaches + match deletion URLs & privacy contacts
+node cli/disappear.js scan you@example.com --json
+
+# List all 12 major people-search data brokers
+node cli/disappear.js brokers --json
+
+# Generate a GDPR Art. 17 / CCPA deletion letter + Gmail compose link
+node cli/disappear.js draft --service "Whitepages" --email "you@example.com" --json
+
+# Fetch the 8 critical security findings (passwords, keys, OAuth, PII)
+node cli/disappear.js checklist --json
+
+# Zero-knowledge local password reuse & breach audit (never prints raw passwords)
+node cli/disappear.js audit-csv ./passwords.csv --json
+```
+
+---
+
 ## Optional: Connect Your Gmail (Client-Side OAuth)
 
 Because Disappear runs locally on your own machine with no backend OAuth proxy, you provide your own **public Google OAuth 2.0 Web Client ID** (no client secret is needed or used):
