@@ -1,15 +1,45 @@
 import { fetchWorkspaceApi } from './googleAuth.js';
+import { extractRegistrableDomain, sanitizeExternalUrl } from '../../shared/csv.js';
 
 const GMAIL_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const SINGLE_EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
+function stripHeaderControlChars(value) {
+  return String(value || '').replace(/[\r\n\0]+/g, ' ').trim();
+}
+
+function encodeRfc2047IfNeeded(subject) {
+  const clean = stripHeaderControlChars(subject);
+  if (/^[\x20-\x7E]*$/.test(clean)) return clean;
+  let bin = '';
+  for (const b of new TextEncoder().encode(clean)) {
+    bin += String.fromCharCode(b);
+  }
+  return `=?UTF-8?B?${btoa(bin)}?=`;
+}
+
+/**
+ * Hardened RFC 2822 MIME encoder (blocks CRLF header injection and multi-recipient smuggling).
+ */
 export function encodeRfc2822ToBase64Url({ to, subject, bodyText }) {
+  const cleanTo = stripHeaderControlChars(to);
+  if (!SINGLE_EMAIL_RE.test(cleanTo)) {
+    throw new Error(`Invalid recipient email address: "${cleanTo}"`);
+  }
+  if (/[\r\n\0]/.test(String(to || '')) || /[\r\n\0]/.test(String(subject || ''))) {
+    throw new Error('Blocked header injection characters in recipient or subject.');
+  }
+
+  const safeSubject = encodeRfc2047IfNeeded(subject || 'Data Deletion Request');
+  const safeBody = String(bodyText || '').replace(/\r?\n/g, '\r\n');
+
   const mime = [
-    `To: ${to}`,
-    `Subject: ${subject}`,
+    `To: ${cleanTo}`,
+    `Subject: ${safeSubject}`,
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset="UTF-8"',
     '',
-    bodyText,
+    safeBody,
   ].join('\r\n');
 
   let bin = '';
@@ -24,75 +54,124 @@ function parseHeader(headers, name) {
   return found?.value || '';
 }
 
-function parseFromHeader(rawFrom) {
-  const emailMatch = rawFrom.match(/<([^>]+)>/);
-  const email = (emailMatch ? emailMatch[1] : rawFrom).trim().toLowerCase();
-  const displayName = rawFrom
-    .replace(/<[^>]+>/g, '')
-    .replace(/^["']|["']$/g, '')
-    .trim();
+export function parseFromHeader(rawFrom) {
+  const emailMatch = String(rawFrom || '').match(/<([^>]+)>/);
+  const email = stripHeaderControlChars(emailMatch ? emailMatch[1] : rawFrom).toLowerCase();
+  const displayName = stripHeaderControlChars(
+    String(rawFrom || '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/^["']|["']$/g, '')
+  );
   const domain = email.includes('@') ? email.split('@')[1] : '';
-  const rootDomain = domain.split('.').slice(-2).join('.');
+  const rootDomain = extractRegistrableDomain(domain);
   const cleanName =
     displayName ||
     (rootDomain ? rootDomain.split('.')[0].replace(/^./, (c) => c.toUpperCase()) : email);
   return { name: cleanName, email, domain, rootDomain };
 }
 
-function parseListUnsubscribe(rawHeader) {
-  if (!rawHeader) return { mailto: '', url: '', mailtoSubject: 'Unsubscribe' };
+export function parseListUnsubscribe(rawHeader, senderRootDomain = '') {
+  if (!rawHeader) {
+    return { mailto: '', url: '', mailtoSubject: 'Unsubscribe', mailtoDomainMismatch: false };
+  }
   let mailto = '';
   let mailtoSubject = 'Unsubscribe';
   let url = '';
 
-  const parts = rawHeader.match(/<([^>]+)>/g) || [rawHeader];
+  const parts = String(rawHeader).match(/<([^>]+)>/g) || [String(rawHeader)];
   for (const raw of parts) {
     const val = raw.replace(/^<|>$/g, '').trim();
     if (val.toLowerCase().startsWith('mailto:') && !mailto) {
       const [addrPart, queryPart] = val.slice(7).split('?');
-      mailto = decodeURIComponent(addrPart || '').trim();
-      if (queryPart) {
-        const params = new URLSearchParams(queryPart);
-        if (params.get('subject')) mailtoSubject = params.get('subject');
+      let decodedAddr = '';
+      try {
+        decodedAddr = stripHeaderControlChars(decodeURIComponent(addrPart || ''));
+      } catch {
+        decodedAddr = stripHeaderControlChars(addrPart || '');
       }
-    } else if (/^https?:\/\//i.test(val) && !url) {
-      url = val;
+      if (SINGLE_EMAIL_RE.test(decodedAddr)) {
+        mailto = decodedAddr.toLowerCase();
+        if (queryPart) {
+          const params = new URLSearchParams(queryPart);
+          const subj = params.get('subject');
+          if (subj) mailtoSubject = stripHeaderControlChars(subj).slice(0, 120) || 'Unsubscribe';
+        }
+      }
+    } else if (!url) {
+      // Strictly HTTPS-only unsubscribe links (blocks http:// and javascript:)
+      const safeHttps = sanitizeExternalUrl(val, { allowHttp: false });
+      if (safeHttps) url = safeHttps;
     }
   }
-  return { mailto, url, mailtoSubject };
+
+  const mailtoRoot = mailto ? extractRegistrableDomain(mailto.split('@')[1] || '') : '';
+  const mailtoDomainMismatch = Boolean(
+    mailto && senderRootDomain && mailtoRoot && mailtoRoot !== senderRootDomain
+  );
+
+  return { mailto, url, mailtoSubject, mailtoDomainMismatch };
 }
 
 export async function getGmailProfile(options = {}) {
   return fetchWorkspaceApi(`${GMAIL_BASE}/profile`, {}, options);
 }
 
+async function fetchWithRetry(url, init, options, retries = 2) {
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return await fetchWorkspaceApi(url, init, options);
+    } catch (err) {
+      const msg = String(err?.message || '');
+      // Surface 401 immediately — never swallow auth expiration
+      if (msg.includes('401')) throw err;
+      if ((msg.includes('429') || msg.includes('503')) && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        continue;
+      }
+      if (attempt === retries) return null;
+    }
+  }
+  return null;
+}
+
 /**
  * Scans Gmail metadata directly from the browser for newsletters, subscriptions,
- * and third-party account signups, grouped by sender domain.
+ * and third-party account signups, grouped by registrable domain (eTLD+1).
  */
 export async function scanGmailSenders({
   query = 'unsubscribe OR "welcome to" OR "verify your email" OR "granted access"',
-  maxResults = 80,
+  maxResults = 100,
   onProgress,
 } = {}) {
-  const listUrl = `${GMAIL_BASE}/messages?maxResults=${maxResults}&q=${encodeURIComponent(query)}`;
-  const listData = await fetchWorkspaceApi(listUrl, {}, { interactive: false });
-  const ids = (listData?.messages || []).map((m) => m.id);
+  const ids = [];
+  let pageToken = '';
+
+  while (ids.length < maxResults) {
+    const batchLimit = Math.min(100, maxResults - ids.length);
+    const listUrl = `${GMAIL_BASE}/messages?maxResults=${batchLimit}&q=${encodeURIComponent(query)}${
+      pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''
+    }`;
+    const listData = await fetchWorkspaceApi(listUrl, {}, { interactive: false });
+    const pageIds = (listData?.messages || []).map((m) => m.id);
+    ids.push(...pageIds);
+    pageToken = listData?.nextPageToken || '';
+    if (!pageToken || pageIds.length === 0) break;
+  }
 
   if (ids.length === 0) return [];
 
   const sendersMap = new Map();
-  const batchSize = 10;
+  const batchSize = 8;
 
   for (let i = 0; i < ids.length; i += batchSize) {
     const chunk = ids.slice(i, i + batchSize);
     const details = await Promise.all(
       chunk.map((id) =>
-        fetchWorkspaceApi(
+        fetchWithRetry(
           `${GMAIL_BASE}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe`,
           {},
           { interactive: false }
-        ).catch(() => null)
+        )
       )
     );
 
@@ -104,7 +183,7 @@ export async function scanGmailSenders({
 
       const subject = parseHeader(headers, 'Subject');
       const date = parseHeader(headers, 'Date');
-      const unsub = parseListUnsubscribe(parseHeader(headers, 'List-Unsubscribe'));
+      const unsub = parseListUnsubscribe(parseHeader(headers, 'List-Unsubscribe'), from.rootDomain);
       const key = from.rootDomain;
 
       const existing = sendersMap.get(key);
@@ -113,6 +192,7 @@ export async function scanGmailSenders({
         if (!existing.unsubscribeMailto && unsub.mailto) {
           existing.unsubscribeMailto = unsub.mailto;
           existing.unsubscribeSubject = unsub.mailtoSubject;
+          existing.unsubscribeDomainMismatch = unsub.mailtoDomainMismatch;
         }
         if (!existing.unsubscribeUrl && unsub.url) {
           existing.unsubscribeUrl = unsub.url;
@@ -127,6 +207,7 @@ export async function scanGmailSenders({
           deleteUrl: `https://${from.rootDomain}/privacy`,
           unsubscribeMailto: unsub.mailto,
           unsubscribeSubject: unsub.mailtoSubject,
+          unsubscribeDomainMismatch: unsub.mailtoDomainMismatch,
           unsubscribeUrl: unsub.url,
           sampleSubject: subject.slice(0, 120),
           lastDate: date,

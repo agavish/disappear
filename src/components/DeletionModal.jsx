@@ -52,15 +52,28 @@ export default function DeletionModal({ item, defaultEmail, defaultName, onClose
   const targetName = item.serviceName || item.appName;
   const directUrl = item.deleteUrl || item.revokeUrl;
 
+  React.useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="deletion-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/60 p-4 backdrop-blur-xs"
+    >
+      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#E5E4DF] bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
+        <div className="flex items-start justify-between border-b border-[#E5E4DF] px-6 py-4">
           <div>
             <div className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-rose-600" />
-              <h2 className="text-lg font-semibold text-slate-900">
+              <ShieldAlert className="h-5 w-5 text-[#B91C1C]" />
+              <h2 id="deletion-modal-title" className="text-lg font-semibold text-[#141413]">
                 Delete Data from {targetName}
               </h2>
             </div>

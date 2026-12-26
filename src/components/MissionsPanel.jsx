@@ -188,7 +188,7 @@ export function computeGamification({ missions, exposures, oauthApps }) {
     },
     {
       id: 'ghost_rank',
-      label: 'Ghost rank',
+      label: 'Under the Cloak',
       unlocked: totalXp >= 650,
     },
   ];
@@ -314,7 +314,7 @@ export default function MissionsPanel({
             <p className="mt-1 text-sm text-[#57564F]">
               Work through the highest-impact fixes first. Every completed step earns XP toward{' '}
               <span className="font-semibold text-[#141413]">
-                {gamification.nextRank ? gamification.nextRank.name : 'Vanished'}
+                {gamification.nextRank ? gamification.nextRank.name : 'Mischief Managed'}
               </span>{' '}
               status.
             </p>
@@ -440,12 +440,6 @@ export default function MissionsPanel({
               className="mt-1 w-full rounded-xl border border-[#D6D3D1] px-3 py-1.5 text-xs text-[#141413] focus:border-[#141413] focus:outline-none"
             />
           </div>
-          {!user && (
-            <p className="mt-2 text-[11px] text-[#57564F]">
-              Saving a task will prompt you to sign in with Google so your progress is kept across
-              visits.
-            </p>
-          )}
         </form>
       )}
 

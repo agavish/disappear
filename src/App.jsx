@@ -86,8 +86,8 @@ function daysRemaining(deadlineIso) {
 }
 
 export default function App() {
-  // 6 clean tabs: 'gmail' | 'checklist' | 'scan' | 'deletions' | 'passwords' | 'pii_oauth'
-  const [activeTab, setActiveTab] = useState('gmail');
+  // Default to instant-value Breach Scan (no OAuth wall on Day 0)
+  const [activeTab, setActiveTab] = useState('scan');
   const [deletionsView, setDeletionsView] = useState('queue'); // 'queue' | 'brokers'
   const [piiOauthView, setPiiOauthView] = useState('oauth'); // 'oauth' | 'pii'
 
@@ -100,17 +100,66 @@ export default function App() {
   const [scanResult, setScanResult] = useState(null);
   const [toast, setToast] = useState('');
 
-  // 100% Local browser state (ZERO cloud database writes)
+  // 100% Local state (browser localStorage + optional ~/.disappear/state.json CLI bridge)
   const [scans, setScans] = useState(() => readLocal(STORAGE_KEYS.scans, []));
   const [exposures, setExposures] = useState(() => readLocal(STORAGE_KEYS.exposures, []));
   const [oauthApps, setOauthApps] = useState(() => readLocal(STORAGE_KEYS.oauthApps, []));
   const [missions, setMissions] = useState(() => readLocal(STORAGE_KEYS.missions, []));
+  const [bridgeLoaded, setBridgeLoaded] = useState(false);
 
-  // Sync to localStorage only (never touches any remote database)
+  // Hydrate any findings written by an AI agent via `cli/disappear.js --save`
+  useEffect(() => {
+    fetch('/api/state')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        const st = res?.state;
+        if (st && typeof st === 'object') {
+          if (Array.isArray(st.scans) && st.scans.length) {
+            setScans((prev) => {
+              const seen = new Set(prev.map((x) => x.scannedAt));
+              return [...st.scans.filter((x) => !seen.has(x.scannedAt)), ...prev];
+            });
+          }
+          if (Array.isArray(st.exposures) && st.exposures.length) {
+            setExposures((prev) => {
+              const seen = new Set(prev.map((x) => `${(x.serviceName || '').toLowerCase()}::${(x.email || '').toLowerCase()}`));
+              return [
+                ...st.exposures.filter(
+                  (x) => !seen.has(`${(x.serviceName || '').toLowerCase()}::${(x.email || '').toLowerCase()}`)
+                ),
+                ...prev,
+              ];
+            });
+          }
+          if (Array.isArray(st.missions) && st.missions.length) {
+            setMissions((prev) => {
+              const seen = new Set(prev.map((x) => (x.title || '').toLowerCase()));
+              return [...st.missions.filter((x) => !seen.has((x.title || '').toLowerCase())), ...prev];
+            });
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => setBridgeLoaded(true));
+  }, []);
+
+  // Sync to localStorage & local CLI bridge file (never touches any remote cloud DB)
   useEffect(() => writeLocal(STORAGE_KEYS.scans, scans), [scans]);
   useEffect(() => writeLocal(STORAGE_KEYS.exposures, exposures), [exposures]);
   useEffect(() => writeLocal(STORAGE_KEYS.oauthApps, oauthApps), [oauthApps]);
   useEffect(() => writeLocal(STORAGE_KEYS.missions, missions), [missions]);
+
+  useEffect(() => {
+    if (!bridgeLoaded) return;
+    const t = setTimeout(() => {
+      fetch('/api/state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scans, exposures, oauthApps, missions }),
+      }).catch(() => {});
+    }, 300);
+    return () => clearTimeout(t);
+  }, [bridgeLoaded, scans, exposures, oauthApps, missions]);
 
   // Data brokers catalog
   const [brokers, setBrokers] = useState([]);
@@ -142,6 +191,7 @@ export default function App() {
   const handleWipeLocalData = () => {
     revokeAccessToken();
     Object.values(STORAGE_KEYS).forEach((k) => window.localStorage.removeItem(k));
+    fetch('/api/state', { method: 'DELETE' }).catch(() => {});
     setScans([]);
     setExposures([]);
     setOauthApps([]);
@@ -214,7 +264,7 @@ export default function App() {
 
     const toAdd = [];
     for (const item of itemsToSave) {
-      const email = (item.email || sourceEmail || emailInput || 'you@gmail.com').toLowerCase();
+      const email = (item.email || sourceEmail || emailInput || '').trim().toLowerCase();
       const key = `${item.serviceName.toLowerCase()}::${email}`;
       if (existingKeys.has(key)) continue;
       existingKeys.add(key);
@@ -257,12 +307,18 @@ export default function App() {
   };
 
   const handleUpdateExposureStatus = (exposureId, nextStatus, extra = {}) => {
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const defaultDeadline = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
     setExposures((prev) =>
-      prev.map((item) =>
-        item.id === exposureId
-          ? { ...item, status: nextStatus, updatedAt: new Date().toISOString(), ...extra }
-          : item
-      )
+      prev.map((item) => {
+        if (item.id !== exposureId) return item;
+        const timerFields =
+          nextStatus === 'requested' && !item.deadlineAt && !extra.deadlineAt
+            ? { requestSentAt: nowIso, deadlineAt: defaultDeadline }
+            : {};
+        return { ...item, status: nextStatus, updatedAt: nowIso, ...timerFields, ...extra };
+      })
     );
     if (nextStatus === 'deleted') notify('+80 XP · Marked as deleted');
   };

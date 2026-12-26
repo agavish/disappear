@@ -11,6 +11,15 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DATA_BROKERS, enrichServiceInfo, classifySeverity } from '../backend/directory.js';
+import {
+  parseRfc4180Csv,
+  sanitizeExternalUrl,
+  extractRegistrableDomain,
+} from '../shared/csv.js';
+import {
+  encodeRfc2822ToBase64Url,
+  parseListUnsubscribe,
+} from '../src/services/gmailClient.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -102,16 +111,16 @@ test('CLI: audit-csv detects reused & weak passwords while NEVER leaking raw pas
   const secretB = 'short1';
   const secretC = 'UniqueLongPassphrase_2026_Clean!';
   const csvContent = [
-    'name,url,username,password',
-    `Adobe,https://adobe.com,alice@example.com,${secretA}`,
-    `Canva,https://canva.com,alice@example.com,${secretA}`,
-    `OldForum,https://oldforum.example,alice@example.com,${secretB}`,
-    `Bank,https://bank.example,alice@example.com,${secretC}`,
+    '\uFEFFname,url,username,password,notes',
+    `Adobe,https://adobe.com,alice@example.com,"${secretA}","line 1\nline 2"`,
+    `Canva,https://canva.com,alice@example.com,"${secretA}",""`,
+    `OldForum,https://oldforum.example,alice@example.com,${secretB},""`,
+    `Bank,https://bank.example,alice@example.com," ${secretC} ","quoted ""note"""`,
   ].join('\n');
 
   fs.writeFileSync(tmpFile, csvContent, 'utf8');
   try {
-    const out = runCli(['audit-csv', tmpFile, '--json']);
+    const out = runCli(['audit-csv', tmpFile, '--offline', '--json']);
     // Security invariant: raw passwords must NEVER appear in output
     assert.ok(!out.includes(secretA), 'Raw reused password leaked in CLI output!');
     assert.ok(!out.includes(secretB), 'Raw weak password leaked in CLI output!');
@@ -120,6 +129,8 @@ test('CLI: audit-csv detects reused & weak passwords while NEVER leaking raw pas
     const report = JSON.parse(out);
     assert.equal(report.totalAccounts, 4);
     assert.equal(report.uniquePasswords, 3);
+    assert.equal(report.checkedUnique, 0);
+    assert.equal(report.skippedUnique, 3);
     assert.equal(report.reusedClusters.length, 1);
     assert.equal(report.reusedClusters[0].count, 2);
     assert.deepEqual(report.reusedClusters[0].sites.sort(), ['Adobe', 'Canva']);
@@ -163,7 +174,7 @@ test('Server API: health, security headers, brokers, scan validation, OAuth pars
   try {
     await waitReady();
 
-    // 1. Health & Security Headers
+    // 1. Health & Security Headers (including strict CSP)
     const healthResp = await fetch(`${base}/api/health`);
     assert.equal(healthResp.status, 200);
     assert.deepEqual(await healthResp.json(), { ok: true });
@@ -171,6 +182,17 @@ test('Server API: health, security headers, brokers, scan validation, OAuth pars
     assert.equal(healthResp.headers.get('x-frame-options'), 'DENY');
     assert.equal(healthResp.headers.get('referrer-policy'), 'no-referrer');
     assert.equal(healthResp.headers.get('x-powered-by'), null);
+    const csp = healthResp.headers.get('content-security-policy') || '';
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.match(csp, /object-src 'none'/);
+
+    // 1b. Cross-origin POST blocked by local CSRF/DNS-rebinding guard
+    const csrfResp = await fetch(`${base}/api/scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: JSON.stringify({ email: 'alice@example.com' }),
+    });
+    assert.equal(csrfResp.status, 403);
 
     // 2. Brokers endpoint
     const brokersResp = await fetch(`${base}/api/brokers`);
@@ -258,3 +280,74 @@ test('Agent-Readiness & Zero Secret Leaks: AGENTS.md, llms.txt, and clean public
     assert.ok(!content.includes('AIzaSy'), `Google API key leaked in ${rel}`);
   }
 });
+
+// ============================================================================
+// 5. Principal Panel Hardening Evals (CRLF, TLD, RFC 4180 CSV, URL & CSP)
+// ============================================================================
+test('Security: encodeRfc2822ToBase64Url blocks CRLF header injection & multi-recipient smuggling', () => {
+  assert.throws(() =>
+    encodeRfc2822ToBase64Url({
+      to: 'victim@example.com\r\nBcc: evil@attacker.com',
+      subject: 'Hello',
+      bodyText: 'Test',
+    })
+  );
+  assert.throws(() =>
+    encodeRfc2822ToBase64Url({
+      to: 'victim@example.com',
+      subject: 'Unsubscribe\r\nBcc: evil@attacker.com',
+      bodyText: 'Test',
+    })
+  );
+  assert.throws(() =>
+    encodeRfc2822ToBase64Url({
+      to: 'a@example.com, b@example.com',
+      subject: 'Hello',
+      bodyText: 'Test',
+    })
+  );
+  const encoded = encodeRfc2822ToBase64Url({
+    to: 'privacy@example.com',
+    subject: 'GDPR Erasure — Café',
+    bodyText: 'Delete my data.',
+  });
+  const decoded = Buffer.from(encoded.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+  assert.match(decoded, /^To: privacy@example\.com\r\n/);
+  assert.match(decoded, /Subject: =\?UTF-8\?B\?/);
+});
+
+test('Security: parseListUnsubscribe enforces HTTPS-only URLs and flags off-domain mailto spoofing', () => {
+  const spoofed = parseListUnsubscribe(
+    '<http://insecure.example/unsub>, <javascript:alert(1)>, <mailto:trap@evil-tracker.com?subject=Hi%0D%0ABcc:x@y.com>',
+    'shop.co.uk'
+  );
+  assert.equal(spoofed.url, '', 'Must reject http:// and javascript: unsubscribe URLs');
+  assert.equal(spoofed.mailto, 'trap@evil-tracker.com');
+  assert.equal(spoofed.mailtoDomainMismatch, true, 'Must flag off-domain mailto mismatch');
+  assert.ok(!/[\r\n]/.test(spoofed.mailtoSubject), 'Must strip CRLF from decoded mailto subject');
+
+  const safe = parseListUnsubscribe('<https://shop.co.uk/unsub>, <mailto:unsub@shop.co.uk>', 'shop.co.uk');
+  assert.equal(safe.url, 'https://shop.co.uk/unsub');
+  assert.equal(safe.mailtoDomainMismatch, false);
+});
+
+test('Correctness: extractRegistrableDomain handles multi-part public suffixes & sanitizeExternalUrl blocks XSS URIs', () => {
+  assert.equal(extractRegistrableDomain('mail.shop.co.uk'), 'shop.co.uk');
+  assert.equal(extractRegistrableDomain('alerts.bank.co.il'), 'bank.co.il');
+  assert.equal(extractRegistrableDomain('news.store.com.au'), 'store.com.au');
+  assert.equal(extractRegistrableDomain('sub.example.com'), 'example.com');
+
+  assert.equal(sanitizeExternalUrl('javascript:alert(1)', { allowHttp: true }), '');
+  assert.equal(sanitizeExternalUrl('data:text/html,<script>alert(1)</script>', { allowHttp: true }), '');
+  assert.equal(sanitizeExternalUrl('http://example.com', { allowHttp: false }), '');
+  assert.equal(sanitizeExternalUrl('https://example.com/privacy'), 'https://example.com/privacy');
+});
+
+test('Correctness: parseRfc4180Csv preserves leading/trailing password spaces, escaped quotes & multiline notes', () => {
+  const rows = parseRfc4180Csv('\uFEFFname,password,note\nSite," pass""123 ","line1\nline2"');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0][0], 'name');
+  assert.equal(rows[1][1], ' pass"123 ');
+  assert.equal(rows[1][2], 'line1\nline2');
+});
+

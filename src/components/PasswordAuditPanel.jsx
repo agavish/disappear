@@ -13,6 +13,8 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+import { parseRfc4180Csv, sanitizeExternalUrl } from '../../shared/csv.js';
+
 async function sha1Hex(text) {
   const data = new TextEncoder().encode(text);
   const hashBuffer = await crypto.subtle.digest('SHA-1', data);
@@ -24,13 +26,15 @@ async function sha1Hex(text) {
 
 /**
  * Zero-knowledge k-Anonymity check against HIBP Pwned Passwords.
- * Only the first 5 hex characters of the SHA-1 hash are sent over the network.
+ * Only the first 5 hex characters of the SHA-1 hash are sent (with Add-Padding: true).
  */
 async function checkPasswordPwned(password) {
   const hash = await sha1Hex(password);
   const prefix = hash.slice(0, 5);
   const suffix = hash.slice(5);
-  const resp = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`);
+  const resp = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
+    headers: { 'Add-Padding': 'true' },
+  });
   if (!resp.ok) throw new Error('Password breach service unavailable');
   const body = await resp.text();
   for (const line of body.split(/\r?\n/)) {
@@ -42,34 +46,10 @@ async function checkPasswordPwned(password) {
   return 0;
 }
 
-function parseCsvLine(line) {
-  const result = [];
-  let cur = '';
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"';
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === ',' && !inQuotes) {
-      result.push(cur.trim());
-      cur = '';
-    } else {
-      cur += ch;
-    }
-  }
-  result.push(cur.trim());
-  return result;
-}
-
 function parsePasswordCsv(text) {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return [];
-  const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const parsedRows = parseRfc4180Csv(text);
+  if (parsedRows.length < 2) return [];
+  const headers = parsedRows[0].map((h) => h.trim().toLowerCase());
 
   const findCol = (candidates) =>
     headers.findIndex((h) => candidates.some((c) => h.includes(c)));
@@ -82,20 +62,27 @@ function parsePasswordCsv(text) {
   if (passIdx === -1) return [];
 
   const rows = [];
-  for (let i = 1; i < lines.length; i += 1) {
-    const cols = parseCsvLine(lines[i]);
+  for (let i = 1; i < parsedRows.length; i += 1) {
+    const cols = parsedRows[i];
+    // Never .trim() passwords — leading/trailing spaces change the SHA-1 hash!
     const password = cols[passIdx] || '';
     if (!password) continue;
-    const rawUrl = urlIdx !== -1 ? cols[urlIdx] || '' : '';
+    const rawUrl = urlIdx !== -1 ? (cols[urlIdx] || '').trim() : '';
+    const safeUrl = sanitizeExternalUrl(
+      rawUrl && !rawUrl.includes('://') ? `https://${rawUrl}` : rawUrl,
+      { allowHttp: true }
+    );
     let domain = '';
-    try {
-      domain = rawUrl ? new URL(rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`).hostname.replace(/^www\./, '') : '';
-    } catch {
-      domain = rawUrl.replace(/^https?:\/\//, '').split('/')[0];
+    if (safeUrl) {
+      try {
+        domain = new URL(safeUrl).hostname.replace(/^www\./, '');
+      } catch {
+        domain = '';
+      }
     }
-    const name = (nameIdx !== -1 && cols[nameIdx]) || domain || `Site #${i}`;
-    const username = userIdx !== -1 ? cols[userIdx] || '' : '';
-    rows.push({ id: `${i}-${name}`, name, domain, url: rawUrl, username, password });
+    const name = (nameIdx !== -1 && (cols[nameIdx] || '').trim()) || domain || `Site #${i}`;
+    const username = userIdx !== -1 ? (cols[userIdx] || '').trim() : '';
+    rows.push({ id: `${i}-${name}`, name, domain, url: safeUrl, username, password });
   }
   return rows;
 }
@@ -182,7 +169,9 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
             try {
               const prefix = g.hash.slice(0, 5);
               const suffix = g.hash.slice(5);
-              const resp = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`);
+              const resp = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
+                headers: { 'Add-Padding': 'true' },
+              });
               if (resp.ok) {
                 const body = await resp.text();
                 for (const line of body.split(/\r?\n/)) {
@@ -404,6 +393,18 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
       {/* CSV Audit Results */}
       {csvReport && (
         <div className="space-y-5">
+          {csvReport.uniquePasswords > csvReport.checkedUnique && (
+            <div
+              role="alert"
+              className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]"
+            >
+              Checked the first <span className="font-semibold">{csvReport.checkedUnique}</span> of{' '}
+              <span className="font-semibold">{csvReport.uniquePasswords}</span> unique passwords
+              against breach records ({csvReport.uniquePasswords - csvReport.checkedUnique} not yet
+              checked to avoid rate limits). Reused clusters and weak passwords below cover all{' '}
+              {csvReport.totalAccounts} accounts.
+            </div>
+          )}
           {/* Summary KPIs */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4">

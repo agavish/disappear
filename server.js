@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { DATA_BROKERS, enrichServiceInfo, classifySeverity } from './backend/directory.js';
 
@@ -9,20 +10,81 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = Number(process.env.PORT || 8080);
-const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
+const IS_CLOUD = Boolean(process.env.K_SERVICE);
+const HOST = IS_CLOUD ? '0.0.0.0' : '127.0.0.1';
+
+// Local-only workspace state file for seamless CLI <-> Web UI Agent Handoff
+const LOCAL_STATE_DIR = path.join(os.homedir(), '.disappear');
+const LOCAL_STATE_FILE = path.join(LOCAL_STATE_DIR, 'state.json');
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '256kb' }));
 
-// Global security headers
+// Global security headers including strict Content-Security-Policy
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self' https://accounts.google.com/gsi/client",
+      "connect-src 'self' https://gmail.googleapis.com https://accounts.google.com https://api.pwnedpasswords.com",
+      "frame-src https://accounts.google.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      "img-src 'self' data:",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+    ].join('; ')
+  );
   next();
 });
 
+// Localhost DNS-rebinding & CSRF protection
+app.use('/api', (req, res, next) => {
+  if (!IS_CLOUD) {
+    const hostHeader = String(req.headers.host || '').toLowerCase();
+    const validLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(hostHeader);
+    if (hostHeader && !validLocalHost) {
+      return res.status(403).json({ error: 'Blocked non-localhost Host header.' });
+    }
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      const origin = String(req.headers.origin || '').toLowerCase();
+      if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return res.status(403).json({ error: 'Blocked cross-origin request to local API.' });
+      }
+      const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+      if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+        return res.status(403).json({ error: 'Blocked cross-site request to local API.' });
+      }
+    }
+  }
+  return next();
+});
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function readLocalStateFile() {
+  try {
+    if (!fs.existsSync(LOCAL_STATE_FILE)) return null;
+    const parsed = JSON.parse(fs.readFileSync(LOCAL_STATE_FILE, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalStateFile(payload) {
+  fs.mkdirSync(LOCAL_STATE_DIR, { recursive: true, mode: 0o700 });
+  const tmpPath = `${LOCAL_STATE_FILE}.tmp`;
+  fs.writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
+  fs.renameSync(tmpPath, LOCAL_STATE_FILE);
+}
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
@@ -30,6 +92,40 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/brokers', (_req, res) => {
   res.json({ brokers: DATA_BROKERS });
+});
+
+// Local-only CLI <-> Web UI bridge (~/.disappear/state.json)
+app.get('/api/state', (_req, res) => {
+  if (IS_CLOUD) return res.json({ available: false, state: null });
+  return res.json({ available: true, state: readLocalStateFile() });
+});
+
+app.put('/api/state', (req, res) => {
+  if (IS_CLOUD) return res.status(403).json({ error: 'Local file bridge disabled in cloud mode.' });
+  const body = req.body || {};
+  const safeState = {
+    scans: Array.isArray(body.scans) ? body.scans.slice(0, 50) : [],
+    exposures: Array.isArray(body.exposures) ? body.exposures.slice(0, 500) : [],
+    oauthApps: Array.isArray(body.oauthApps) ? body.oauthApps.slice(0, 200) : [],
+    missions: Array.isArray(body.missions) ? body.missions.slice(0, 200) : [],
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    writeLocalStateFile(safeState);
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ error: 'Could not write local state file.' });
+  }
+});
+
+app.delete('/api/state', (_req, res) => {
+  if (IS_CLOUD) return res.json({ ok: true });
+  try {
+    fs.rmSync(LOCAL_STATE_FILE, { force: true });
+  } catch {
+    // ignore
+  }
+  return res.json({ ok: true });
 });
 
 /**
@@ -51,14 +147,13 @@ app.post('/api/scan', async (req, res) => {
   const sourcesUsed = [];
   const warnings = [];
 
-  // 1. XposedOrNot Breach Analytics (free public API)
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 9000);
     const analyticsUrl = `https://api.xposedornot.com/v1/breach-analytics?email=${encodeURIComponent(rawEmail)}`;
     const xonResp = await fetch(analyticsUrl, {
       headers: {
-        'User-Agent': 'ErasurePrivacyTool/1.0',
+        'User-Agent': 'DisappearLocal/1.0',
         Accept: 'application/json',
       },
       signal: controller.signal,
@@ -108,7 +203,7 @@ app.post('/api/scan', async (req, res) => {
               category: 'breach',
               breachDate: 'Unknown',
               exposedData: ['Email address'],
-              severity: 'medium',
+              severity: 'low',
               deleteUrl: enriched.deleteUrl.slice(0, 500),
               privacyEmail: enriched.privacyEmail.slice(0, 254),
               description: `Email appeared in the ${site} breach index.`,
@@ -122,11 +217,10 @@ app.post('/api/scan', async (req, res) => {
     } else {
       warnings.push(`Primary breach feed returned HTTP ${xonResp.status}.`);
     }
-  } catch (err) {
+  } catch {
     warnings.push('Live breach feed timed out or was temporarily unreachable.');
   }
 
-  // 2. Optional Have I Been Pwned check when user supplies their own API key
   if (hibpKey) {
     try {
       const controller = new AbortController();
@@ -135,7 +229,7 @@ app.post('/api/scan', async (req, res) => {
       const hibpResp = await fetch(hibpUrl, {
         headers: {
           'hibp-api-key': hibpKey,
-          'user-agent': 'ErasurePrivacyTool/1.0',
+          'user-agent': 'DisappearLocal/1.0',
           Accept: 'application/json',
         },
         signal: controller.signal,
@@ -203,10 +297,6 @@ app.post('/api/scan', async (req, res) => {
   });
 });
 
-/**
- * Parses pasted text from https://myaccount.google.com/connections
- * into clean structured OAuth app items.
- */
 app.post('/api/oauth/parse', (req, res) => {
   const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
   if (!rawText.trim()) {
@@ -261,7 +351,6 @@ app.post('/api/oauth/parse', (req, res) => {
   return res.json({ apps });
 });
 
-// Serve Vite production bundle when present
 const distDir = path.join(__dirname, 'dist');
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));

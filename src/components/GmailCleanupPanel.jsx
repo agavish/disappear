@@ -63,7 +63,7 @@ export default function GmailCleanupPanel({
   onNotify,
 }) {
   const [clientIdInput, setClientIdInput] = useState(() => resolveClientId());
-  const [showClientConfig, setShowClientConfig] = useState(() => !resolveClientId());
+  const [showClientConfig, setShowClientConfig] = useState(false);
   const [connectedEmail, setConnectedEmail] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -80,6 +80,7 @@ export default function GmailCleanupPanel({
 
   // Confirmation modal state: { mode: 'unsubscribe' | 'delete' | 'both', targets: Sender[] }
   const [confirmState, setConfirmState] = useState(null);
+  const [showLetterPreview, setShowLetterPreview] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendProgress, setSendProgress] = useState({ done: 0, total: 0 });
 
@@ -124,7 +125,7 @@ export default function GmailCleanupPanel({
     try {
       const results = await scanGmailSenders({
         query: queryText.trim() || 'unsubscribe',
-        maxResults: 80,
+        maxResults: 100,
         onProgress: setScanProgress,
       });
       setSenders(results);
@@ -174,12 +175,12 @@ export default function GmailCleanupPanel({
 
     const sentDeletions = [];
     const updatedMap = new Map();
+    let failedErr = null;
 
     try {
       for (let i = 0; i < targets.length; i += 1) {
         const target = targets[i];
 
-        // 1. Unsubscribe via mailto header if requested & available
         if ((mode === 'unsubscribe' || mode === 'both') && target.unsubscribeMailto) {
           await sendGmailMessage({
             to: target.unsubscribeMailto,
@@ -189,7 +190,6 @@ export default function GmailCleanupPanel({
           updatedMap.set(target.domain, { ...(updatedMap.get(target.domain) || {}), unsubscribed: true });
         }
 
-        // 2. Formal GDPR / CCPA Data Deletion email
         if (mode === 'delete' || mode === 'both') {
           const letter = buildErasureLetter({
             framework: 'combined',
@@ -207,29 +207,38 @@ export default function GmailCleanupPanel({
 
         setSendProgress({ done: i + 1, total: totalOps });
       }
-
-      setSenders((prev) =>
-        prev.map((s) => (updatedMap.has(s.domain) ? { ...s, ...updatedMap.get(s.domain) } : s))
-      );
-
+    } catch (err) {
+      failedErr = err;
+    } finally {
+      // Always commit any already-sent items so partial failures never lose state or double-send
+      if (updatedMap.size > 0) {
+        setSenders((prev) =>
+          prev.map((s) => (updatedMap.has(s.domain) ? { ...s, ...updatedMap.get(s.domain) } : s))
+        );
+      }
       if (sentDeletions.length > 0 && onTrackDeletions) {
         onTrackDeletions(sentDeletions, connectedEmail);
       }
-
-      setSelectedDomains([]);
-      setConfirmState(null);
-      onNotify?.(
-        mode === 'unsubscribe'
-          ? `Sent ${totalOps} unsubscribe ${totalOps === 1 ? 'email' : 'emails'} directly from Gmail.`
-          : `Sent ${sentDeletions.length} data deletion ${
-              sentDeletions.length === 1 ? 'request' : 'requests'
-            } via Gmail and started 30-day timers.`
-      );
-    } catch (err) {
-      setErrorMsg(err.message || 'Sending failed partway through.');
-    } finally {
       setSending(false);
     }
+
+    if (failedErr) {
+      setErrorMsg(
+        `Sent ${updatedMap.size} of ${totalOps} before hitting an error: ${failedErr.message}`
+      );
+      return;
+    }
+
+    setSelectedDomains([]);
+    setConfirmState(null);
+    setShowLetterPreview(false);
+    onNotify?.(
+      mode === 'unsubscribe'
+        ? `Sent ${totalOps} unsubscribe ${totalOps === 1 ? 'email' : 'emails'} directly from Gmail.`
+        : `Sent ${sentDeletions.length} data deletion ${
+            sentDeletions.length === 1 ? 'request' : 'requests'
+          } via Gmail and started 30-day timers.`
+    );
   };
 
   return (
@@ -527,19 +536,62 @@ export default function GmailCleanupPanel({
                 : `You are about to send ${confirmState.targets.length} formal GDPR/CCPA data deletion request(s) directly from your Gmail account.`}
             </p>
 
-            <div className="mt-4 max-h-44 overflow-y-auto rounded-xl border border-[#E5E4DF] bg-[#FAF9F6] p-3">
+            <div className="mt-4 max-h-48 overflow-y-auto rounded-xl border border-[#E5E4DF] bg-[#FAF9F6] p-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57564F]">
                 Recipients ({confirmState.targets.length})
               </p>
-              <ul className="mt-1.5 space-y-1 font-mono text-xs text-[#141413]">
+              <ul className="mt-1.5 space-y-1.5 font-mono text-xs text-[#141413]">
                 {confirmState.targets.map((t) => (
-                  <li key={t.domain} className="truncate">
-                    {t.serviceName} →{' '}
-                    {confirmState.mode === 'unsubscribe' ? t.unsubscribeMailto : t.privacyEmail}
+                  <li key={t.domain} className="space-y-0.5">
+                    {(confirmState.mode === 'unsubscribe' || confirmState.mode === 'both') &&
+                      t.unsubscribeMailto && (
+                        <div className="truncate">
+                          <span className="font-sans text-[11px] font-semibold text-[#57564F]">
+                            Unsubscribe:{' '}
+                          </span>
+                          {t.unsubscribeMailto}
+                          {t.unsubscribeDomainMismatch && (
+                            <span className="ml-1.5 rounded bg-[#FEF2F2] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#B91C1C]">
+                              Off-domain
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    {(confirmState.mode === 'delete' || confirmState.mode === 'both') && (
+                      <div className="truncate">
+                        <span className="font-sans text-[11px] font-semibold text-[#57564F]">
+                          Deletion:{' '}
+                        </span>
+                        {t.privacyEmail}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
             </div>
+
+            {confirmState.mode !== 'unsubscribe' && (
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowLetterPreview((v) => !v)}
+                  className="text-xs font-semibold text-[#141413] underline"
+                >
+                  {showLetterPreview ? 'Hide letter preview' : 'Preview deletion letter'}
+                </button>
+                {showLetterPreview && (
+                  <pre className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#E5E4DF] bg-[#FAF9F6] p-3 font-mono text-[11px] text-[#141413]">
+                    {
+                      buildErasureLetter({
+                        framework: 'combined',
+                        serviceName: confirmState.targets[0]?.serviceName || 'Organization',
+                        email: connectedEmail,
+                      }).body
+                    }
+                  </pre>
+                )}
+              </div>
+            )}
 
             {sending && (
               <p className="mt-3 text-xs font-medium text-[#15803D]">

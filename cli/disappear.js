@@ -5,12 +5,60 @@
  * 100% local: never stores personal data, never logs raw passwords or API keys.
  */
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA_BROKERS, enrichServiceInfo, classifySeverity } from '../backend/directory.js';
+import { parseRfc4180Csv } from '../shared/csv.js';
 
 const args = process.argv.slice(2);
 const command = args[0] || 'help';
 const jsonMode = args.includes('--json');
+const saveMode = args.includes('--save');
+const offlineMode = args.includes('--offline');
+
+function saveFindingsToLocalBridge(scanRecord, breaches) {
+  const dir = path.join(os.homedir(), '.disappear');
+  const file = path.join(dir, 'state.json');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  let cur = { scans: [], exposures: [], oauthApps: [], missions: [] };
+  try {
+    if (fs.existsSync(file)) cur = { ...cur, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
+  } catch {
+    // start fresh
+  }
+  const now = new Date().toISOString();
+  cur.scans = [{ id: `scan_${Date.now()}`, ...scanRecord }, ...(cur.scans || [])].slice(0, 50);
+  const existingKeys = new Set(
+    (cur.exposures || []).map((e) => `${(e.serviceName || '').toLowerCase()}::${(e.email || '').toLowerCase()}`)
+  );
+  for (const b of breaches) {
+    const key = `${b.serviceName.toLowerCase()}::${scanRecord.email.toLowerCase()}`;
+    if (existingKeys.has(key)) continue;
+    existingKeys.add(key);
+    cur.exposures.unshift({
+      id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      email: scanRecord.email,
+      serviceName: b.serviceName,
+      domain: b.domain || '',
+      category: 'breach',
+      breachDate: b.breachDate || 'Unknown',
+      exposedData: b.exposedData || [],
+      severity: b.severity || 'medium',
+      status: 'discovered',
+      deleteUrl: b.deleteUrl || '',
+      privacyEmail: b.privacyEmail || '',
+      description: '',
+      requestSentAt: '',
+      deadlineAt: '',
+      notes: '',
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  cur.updatedAt = now;
+  fs.writeFileSync(file, `${JSON.stringify(cur, null, 2)}\n`, { mode: 0o600 });
+}
 
 function getFlag(name, fallback = '') {
   const idx = args.indexOf(`--${name}`);
@@ -148,8 +196,26 @@ async function cmdScan() {
     scannedAt: new Date().toISOString(),
     sources,
     breachCount: breaches.length,
+    savedToLocalBridge: saveMode,
     breaches,
   };
+
+  if (saveMode) {
+    saveFindingsToLocalBridge(
+      {
+        email,
+        breachCount: breaches.length,
+        riskLevel: breaches.some((b) => b.severity === 'high')
+          ? 'high'
+          : breaches.length > 0
+          ? 'medium'
+          : 'low',
+        source: sources.join(' + ') || 'CLI Scan',
+        scannedAt: result.scannedAt,
+      },
+      breaches
+    );
+  }
 
   output(result, (r) => {
     console.log(`\nDisappear Breach Scan — ${r.email}`);
@@ -230,29 +296,13 @@ async function cmdAuditCsv() {
     process.exit(1);
   }
 
-  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) {
+  const parsedRows = parseRfc4180Csv(fs.readFileSync(filePath, 'utf8'));
+  if (parsedRows.length < 2) {
     console.error('CSV file appears empty.');
     process.exit(1);
   }
 
-  const splitCsv = (line) => {
-    const out = [];
-    let cur = '';
-    let q = false;
-    for (let i = 0; i < line.length; i += 1) {
-      const ch = line[i];
-      if (ch === '"') q = !q;
-      else if (ch === ',' && !q) {
-        out.push(cur.trim());
-        cur = '';
-      } else cur += ch;
-    }
-    out.push(cur.trim());
-    return out;
-  };
-
-  const headers = splitCsv(lines[0]).map((h) => h.toLowerCase());
+  const headers = parsedRows[0].map((h) => h.trim().toLowerCase());
   const nameIdx = headers.findIndex((h) => /name|title|service|site/.test(h));
   const urlIdx = headers.findIndex((h) => /url|website|origin|uri/.test(h));
   const passIdx = headers.findIndex((h) => /pass/.test(h));
@@ -261,11 +311,11 @@ async function cmdAuditCsv() {
     process.exit(1);
   }
 
-  // Group strictly by SHA-1 hash — raw passwords are never printed or returned
+  // Group strictly by SHA-1 hash — raw passwords are NEVER trimmed, printed, or returned
   const groups = new Map();
   let total = 0;
-  for (let i = 1; i < lines.length; i += 1) {
-    const cols = splitCsv(lines[i]);
+  for (let i = 1; i < parsedRows.length; i += 1) {
+    const cols = parsedRows[i];
     const pw = cols[passIdx] || '';
     if (!pw) continue;
     total += 1;
@@ -273,16 +323,23 @@ async function cmdAuditCsv() {
     if (!groups.has(hash)) {
       groups.set(hash, { length: pw.length, isWeak: pw.length < 10, pwnCount: 0, sites: [] });
     }
-    groups.get(hash).sites.push((nameIdx !== -1 && cols[nameIdx]) || (urlIdx !== -1 && cols[urlIdx]) || `Row ${i}`);
+    const siteName =
+      (nameIdx !== -1 && (cols[nameIdx] || '').trim()) ||
+      (urlIdx !== -1 && (cols[urlIdx] || '').trim()) ||
+      `Row ${i}`;
+    groups.get(hash).sites.push(siteName);
   }
 
-  // Zero-knowledge k-Anonymity check (up to 50 unique hashes)
-  const entries = Array.from(groups.entries()).slice(0, 50);
-  for (const [hash, info] of entries) {
+  // Zero-knowledge k-Anonymity check (up to 50 unique hashes unless --offline)
+  const allEntries = Array.from(groups.entries());
+  const toCheck = offlineMode ? [] : allEntries.slice(0, 50);
+  for (const [hash, info] of toCheck) {
     try {
       const prefix = hash.slice(0, 5);
       const suffix = hash.slice(5);
-      const resp = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`);
+      const resp = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
+        headers: { 'Add-Padding': 'true' },
+      });
       if (resp.ok) {
         const text = await resp.text();
         for (const line of text.split(/\r?\n/)) {
@@ -302,6 +359,8 @@ async function cmdAuditCsv() {
   const report = {
     totalAccounts: total,
     uniquePasswords: all.length,
+    checkedUnique: toCheck.length,
+    skippedUnique: Math.max(0, all.length - toCheck.length),
     compromisedClusters: all.filter((g) => g.pwnCount > 0).map((g) => ({ pwnCount: g.pwnCount, sites: g.sites })),
     reusedClusters: all.filter((g) => g.sites.length > 1).map((g) => ({ count: g.sites.length, sites: g.sites })),
     weakPasswordGroups: all.filter((g) => g.isWeak).length,
