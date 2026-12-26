@@ -106,6 +106,22 @@ export const STARTER_MISSIONS = [
     actionUrl: 'https://myactivity.google.com/results-about-you',
     targetService: 'Google Search',
   },
+  {
+    title: 'Upgrade your phone passcode to 6+ digits or alphanumeric (your phone is the master key)',
+    category: 'lock_pii',
+    severity: 'high',
+    xp: 75,
+    actionUrl: '',
+    targetService: 'Phone Lock Screen',
+  },
+  {
+    title: 'Switch email & bank MFA from SMS texts to an Authenticator app or hardware key',
+    category: 'change_password',
+    severity: 'high',
+    xp: 85,
+    actionUrl: 'https://myaccount.google.com/signinoptions/two-step-verification',
+    targetService: 'MFA Upgrade',
+  },
 ];
 
 export const RANKS = [

@@ -85,6 +85,56 @@ function daysRemaining(deadlineIso) {
   return Math.ceil((new Date(deadlineIso).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 }
 
+function HoldToWipeButton({ onComplete }) {
+  const [holding, setHolding] = useState(false);
+  const timerRef = React.useRef(null);
+
+  const startHold = () => {
+    setHolding(true);
+    timerRef.current = window.setTimeout(() => {
+      setHolding(false);
+      onComplete();
+    }, 2000);
+  };
+
+  const cancelHold = () => {
+    setHolding(false);
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => cancelHold(), []);
+
+  return (
+    <button
+      type="button"
+      onPointerDown={startHold}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onPointerCancel={cancelHold}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !holding) startHold();
+      }}
+      onKeyUp={cancelHold}
+      className="relative overflow-hidden rounded-xl border border-[#B91C1C] bg-[#FEF2F2] px-4 py-2 text-xs font-semibold text-[#B91C1C] select-none"
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 bg-[#B91C1C]"
+        style={{
+          width: holding ? '100%' : '0%',
+          transition: holding ? 'width 2s linear' : 'width 0.2s ease-out',
+        }}
+      />
+      <span className={`relative z-10 transition-colors ${holding ? 'text-white' : 'text-[#B91C1C]'}`}>
+        {holding ? 'Keep holding (2s)…' : 'Hold 2s to wipe everything'}
+      </span>
+    </button>
+  );
+}
+
 export default function App() {
   // Default to instant-value Breach Scan (no OAuth wall on Day 0)
   const [activeTab, setActiveTab] = useState('scan');
@@ -1230,7 +1280,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Confirm Wipe Local Data Dialog */}
+      {/* Confirm Wipe Local Data Dialog (with Hold-to-Wipe 2s interaction) */}
       {confirmWipe && (
         <div
           role="dialog"
@@ -1244,7 +1294,7 @@ export default function App() {
               OAuth list, and revokes any in-memory Gmail token. Nothing is stored on any server, so
               this cannot be undone.
             </p>
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmWipe(false)}
@@ -1252,13 +1302,7 @@ export default function App() {
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={handleWipeLocalData}
-                className="rounded-xl bg-[#B91C1C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#991B1B]"
-              >
-                Wipe everything
-              </button>
+              <HoldToWipeButton onComplete={handleWipeLocalData} />
             </div>
           </div>
         </div>

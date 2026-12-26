@@ -109,7 +109,7 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
     setSingleResult(null);
     try {
       const count = await checkPasswordPwned(singlePass);
-      setSingleResult({ count, weak: singlePass.length < 10 });
+      setSingleResult({ count, weak: singlePass.length < 15 });
     } catch (err) {
       setSingleError(err.message);
     } finally {
@@ -143,7 +143,7 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
           groups.set(hash, {
             hash,
             length: entry.password.length,
-            isWeak: entry.password.length < 10,
+            isWeak: entry.password.length < 15,
             pwnCount: 0,
             sites: [],
           });
@@ -322,8 +322,8 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
                     <p className="font-bold">Not found in known public password breaches.</p>
                     {singleResult.weak && (
                       <p className="mt-0.5 text-amber-800">
-                        However, it is under 10 characters — consider switching to a longer unique
-                        passphrase.
+                        Under 15 characters — NIST 2025 guidance recommends a 15+ character
+                        personal passphrase (length beats random symbols).
                       </p>
                     )}
                   </div>
@@ -424,7 +424,7 @@ export default function PasswordAuditPanel({ defaultEmail, onAddSitesToQueue }) 
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <span className="text-xs text-slate-500">Short (&lt;10 chars)</span>
+              <span className="text-xs text-slate-500">Short (&lt;15 chars)</span>
               <p className="mt-1 text-xl font-bold text-slate-900">{csvReport.weakCount}</p>
             </div>
           </div>
