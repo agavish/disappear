@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/assets/cover.jpg" alt="Disappear — Find your exposed data. Wipe it clean — locally." width="100%" />
+  <img src="public/assets/cover.jpg" alt="Disappear — Throw an invisibility cloak over your digital footprint." width="100%" />
 </p>
 
 <p align="center">
@@ -10,16 +10,16 @@
 </p>
 
 <h3 align="center">
-  An open-source, 100% local privacy toolkit to find breached accounts, audit reused passwords, unsubscribe from Gmail senders, and fire off GDPR / CCPA deletion requests — without storing a single byte of your data on anyone's server.
+  Your invisibility cloak for the internet — a 100% local privacy toolkit to find breached accounts, audit reused passwords, unsubscribe from Gmail senders, and fire off GDPR / CCPA deletion requests without saving a single byte on anyone's server.
 </h3>
 
 ---
 
 ## Why Disappear?
 
-Most data-removal services charge monthly subscriptions and ask you to hand over your full name, email, home address, and inbox credentials to *another* cloud database.
+Every time you sign up for a random website, enter a sweepstakes, or click "Sign in with Google," you leave another glowing breadcrumb across the web—and most "data removal" services ask you to hand over your full identity to *yet another* cloud database just to clean it up.
 
-**Disappear flips the model:** it runs on your own machine (`localhost`), keeps every piece of state strictly inside your own browser, talks directly from your browser to Gmail using a temporary in-memory OAuth token, and gives you a clear, gamified checklist to work through every critical security fix.
+**Disappear is the magical cloak you throw over your digital footprint:** it runs locally on your own machine (`localhost`), keeps every bit of state strictly inside your own browser, talks directly from your browser to Gmail using a temporary in-memory OAuth token, and turns locking down your privacy into a gamified checklist from **Wide Open** to **Mischief Managed**.
 
 ---
 
@@ -33,7 +33,7 @@ Most data-removal services charge monthly subscriptions and ask you to hand over
 | **Zero-Knowledge Password Audit** | Check any password against known breaches using client-side SHA-1 k-Anonymity (only the first 5 hash characters leave your browser). Drop a CSV export from **Google/Chrome Passwords, Apple Passwords, 1Password, Bitwarden, or LastPass** to map every reused password cluster and compromised login locally. |
 | **Public PII Radar & Data Brokers** | Maps every leaked PII category across your breaches, generates 1-click live checks across Google, paste/code leak dorks, and 12 major people-search brokers (Whitepages, Spokeo, BeenVerified, TruePeopleSearch, Radaris, LexisNexis, and more). |
 | **Unused Google OAuth Apps** | 1-click launcher for Google Account Third-Party Connections + Gmail discovery searches (`>1 year` / `>2 years` signups), dormancy tagging (`Unused 90+ days`, `Unused 1+ year`), and bulk data-deletion requests. |
-| **Gamified Critical Checklist** | Earn XP, unlock 6 security milestones, and level up your **Shield Score (0–100)** from `Exposed` to `Vanished` as you check off critical fixes: **Change password**, **Rotate key**, **Delete OAuth token**, **Delete data**, and **Lock down PII**. |
+| **Gamified Critical Checklist** | Earn XP, unlock 6 security milestones, and level up your **Shield Score (0–100)** from `Wide Open` → `Under the Cloak` → `Mischief Managed` as you check off critical fixes: **Change password**, **Rotate key**, **Delete OAuth token**, **Delete data**, and **Lock down PII**. |
 
 ---
 

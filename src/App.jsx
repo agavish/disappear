@@ -471,7 +471,7 @@ export default function App() {
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="max-w-2xl">
             <h1 className="text-2xl font-extrabold tracking-tight text-[#141413] sm:text-3xl">
-              Find your exposed data. Wipe it clean — locally.
+              Throw an invisibility cloak over your digital footprint.
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#57564F]">
               Connect directly to Gmail from your browser to unsubscribe and send data deletion

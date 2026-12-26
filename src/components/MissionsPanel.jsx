@@ -109,11 +109,11 @@ export const STARTER_MISSIONS = [
 ];
 
 export const RANKS = [
-  { level: 1, name: 'Exposed', minXp: 0 },
-  { level: 2, name: 'Hardened', minXp: 150 },
-  { level: 3, name: 'Low Profile', minXp: 350 },
-  { level: 4, name: 'Ghost', minXp: 650 },
-  { level: 5, name: 'Vanished', minXp: 1000 },
+  { level: 1, name: 'Wide Open', minXp: 0 },
+  { level: 2, name: 'Cloak Found', minXp: 150 },
+  { level: 3, name: 'Half-Vanished', minXp: 350 },
+  { level: 4, name: 'Under the Cloak', minXp: 650 },
+  { level: 5, name: 'Mischief Managed', minXp: 1000 },
 ];
 
 export function computeGamification({ missions, exposures, oauthApps }) {
