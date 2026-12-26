@@ -39,9 +39,10 @@ node cli/disappear.js audit-csv ./passwords.csv --json
 ```
 
 ### Verification Command
-Before finishing any code change, run:
+Before finishing any code change, run the full build + functional/security eval suite:
 ```bash
-npm run check && npm run build
+npm run verify
+# Runs: syntax checks + Vite production build + deterministic evals (evals/run_evals.js)
 ```
 
 ## 3. Repository Layout

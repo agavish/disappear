@@ -108,6 +108,9 @@ node cli/disappear.js checklist --json
 
 # Zero-knowledge local password reuse & breach audit (never prints raw passwords)
 node cli/disappear.js audit-csv ./passwords.csv --json
+
+# Run the full build + functional/privacy/security eval suite
+npm run verify
 ```
 
 ---

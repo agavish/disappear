@@ -377,7 +377,8 @@ export function classifySeverity(exposedData = []) {
   ) {
     return 'high';
   }
-  if (/phone|address|dob|birth|ip address|location|private/.test(joined)) {
+  const withoutEmailAddress = joined.replace(/email\s+address(?:es)?/g, 'email');
+  if (/phone|address|dob|birth|ip address|location|private/.test(withoutEmailAddress)) {
     return 'medium';
   }
   return 'low';
