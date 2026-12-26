@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#141413"/>
+  <!-- Solid left half of shield -->
+  <path d="M32 14L17 19.5V31.5C17 41.2 23.4 48.2 32 51.5V14Z" fill="#F7F6F2"/>
+  <!-- Dissolving right-side bars -->
+  <rect x="35" y="19" width="12" height="3.2" rx="1.6" fill="#F7F6F2" fill-opacity="0.9"/>
+  <rect x="35" y="25.5" width="10.5" height="3.2" rx="1.6" fill="#F7F6F2" fill-opacity="0.7"/>
+  <rect x="35" y="32" width="8.5" height="3.2" rx="1.6" fill="#F7F6F2" fill-opacity="0.5"/>
+  <rect x="35" y="38.5" width="6" height="3.2" rx="1.6" fill="#F7F6F2" fill-opacity="0.32"/>
+  <!-- Forest green privacy status dot -->
+  <circle cx="44" cy="14.5" r="3" fill="#15803D"/>
+</svg>

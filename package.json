@@ -1,0 +1,29 @@
+{
+  "name": "disappear",
+  "version": "1.0.0",
+  "description": "100% local privacy tool: scan email breaches, connect Gmail to unsubscribe & send GDPR/CCPA deletion requests, audit reused passwords, and track critical security fixes with zero server storage.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agavish/disappear.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.js",
+    "check": "node --check server.js && node --check backend/directory.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "lucide-react": "^0.487.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.1.3",
+    "vite": "^6.2.6"
+  }
+}
