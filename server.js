@@ -11,6 +11,12 @@ import {
 } from './backend/directory.js';
 import { loadPlaybooks, findPlaybook } from './backend/playbooks.js';
 import { buildRiskGraph } from './backend/riskGraph.js';
+import {
+  buildMentionDorks,
+  classifyMentionUrl,
+  DARK_WEB_NEUTRALIZATION_KIT,
+  GOOGLE_REMOVAL_TOOLS,
+} from './backend/mentionsRadar.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -120,6 +126,41 @@ app.post('/api/risk-graph', (req, res) => {
   // Computed strictly in-memory; raw passwords are immediately SHA-256 hashed and never persisted
   const report = buildRiskGraph({ csvText, accounts, breachedDomains });
   return res.json(report);
+});
+
+app.post('/api/mentions', async (req, res) => {
+  const {
+    fullName = '',
+    email = '',
+    city = '',
+    company = '',
+    username = '',
+    urls = [],
+    hasPii = false,
+    isDeletedOnSource = false,
+    verifyContact = false,
+  } = req.body || {};
+
+  const dorks = buildMentionDorks({ fullName, email, city, company, username });
+  const list = Array.isArray(urls) ? urls.slice(0, 20) : [];
+  const mentions = [];
+  for (const u of list) {
+    mentions.push(
+      await classifyMentionUrl(u, {
+        email,
+        fullName,
+        hasPii: Boolean(hasPii),
+        isDeletedOnSource: Boolean(isDeletedOnSource),
+        verifyContact: Boolean(verifyContact),
+      })
+    );
+  }
+  return res.json({
+    dorks,
+    mentions,
+    googleTools: GOOGLE_REMOVAL_TOOLS,
+    darkWebNeutralization: DARK_WEB_NEUTRALIZATION_KIT,
+  });
 });
 
 // Local-only CLI <-> Web UI bridge (~/.disappear/state.json)

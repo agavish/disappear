@@ -515,5 +515,37 @@ test('Local Browser Autopilot: CLI dry-run builds ordered HTTPS queue with human
   assert.match(plan.steps[0].targetUrl, /^https:\/\/github\.com\/settings\/security/);
 });
 
+test('Web Mentions & Google De-Index Radar: generates dorks, routes brokers/deleted/articles & rejects unsafe URLs', async () => {
+  const { buildMentionDorks, classifyMentionUrl, DARK_WEB_NEUTRALIZATION_KIT } = await import('../backend/mentionsRadar.js');
+
+  const dorks = buildMentionDorks({ fullName: 'Jane Doe', email: 'jane@example.com', city: 'New York', company: 'Acme' });
+  assert.ok(dorks.length >= 6, 'Expected >= 6 targeted OSINT mention dorks');
+  assert.ok(dorks.every((d) => d.googleUrl.startsWith('https://www.google.com/search?q=')));
+  assert.ok(DARK_WEB_NEUTRALIZATION_KIT.length >= 5, 'Expected full Dark Web Neutralization Kit');
+
+  // Broker URL -> Google Results About You + Broker Portal
+  const brokerRes = await classifyMentionUrl('https://www.whitepages.com/name/Jane-Doe', { email: 'jane@example.com' });
+  assert.equal(brokerRes.valid, true);
+  assert.equal(brokerRes.primaryChannel, 'google_results_about_you');
+  assert.equal(brokerRes.verifiedEmail, 'privacy@whitepages.com');
+
+  // Deleted article still in Google cache -> Google Refresh Outdated Content
+  const deletedRes = await classifyMentionUrl('https://oldblog.example/post', { isDeletedOnSource: true });
+  assert.equal(deletedRes.primaryChannel, 'google_outdated_content');
+
+  // Reject javascript: XSS & cleartext http://
+  const xssRes = await classifyMentionUrl('javascript:alert(1)');
+  assert.equal(xssRes.valid, false);
+  const httpRes = await classifyMentionUrl('http://insecure.example/article');
+  assert.equal(httpRes.valid, false);
+
+  // CLI end-to-end JSON test
+  const cliOut = runCli(['mentions', '--name', 'Jane Doe', '--email', 'jane@example.com', '--urls', 'https://www.spokeo.com/Jane-Doe', '--json']);
+  const parsed = JSON.parse(cliOut);
+  assert.ok(parsed.dorks.length >= 5);
+  assert.equal(parsed.mentions[0].primaryChannel, 'google_results_about_you');
+});
+
+
 
 

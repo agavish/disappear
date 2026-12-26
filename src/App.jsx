@@ -20,6 +20,7 @@ import {
   Database,
   HardDrive,
   RotateCcw,
+  Globe,
 } from 'lucide-react';
 import DeletionModal from './components/DeletionModal.jsx';
 import BulkDeletionModal from './components/BulkDeletionModal.jsx';
@@ -27,6 +28,7 @@ import OAuthAuditPanel from './components/OAuthAuditPanel.jsx';
 import PasswordAuditPanel from './components/PasswordAuditPanel.jsx';
 import PiiRadarPanel from './components/PiiRadarPanel.jsx';
 import GmailCleanupPanel from './components/GmailCleanupPanel.jsx';
+import WebMentionsPanel from './components/WebMentionsPanel.jsx';
 import MissionsPanel, { computeGamification } from './components/MissionsPanel.jsx';
 import { revokeAccessToken } from './services/googleAuth.js';
 
@@ -767,6 +769,12 @@ export default function App() {
               icon: KeyRound,
               count: oauthApps.length > 0 ? oauthApps.length : null,
             },
+            {
+              id: 'mentions',
+              label: 'Web & Google De-Index',
+              icon: Globe,
+              count: null,
+            },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -1227,6 +1235,11 @@ export default function App() {
             defaultEmail={emailInput || ''}
             onAddSitesToQueue={handleSaveBreachesToQueue}
           />
+        )}
+
+        {/* TAB 6: WEB MENTIONS & GOOGLE DE-INDEX */}
+        {activeTab === 'mentions' && (
+          <WebMentionsPanel defaultEmail={emailInput || scanResult?.email || ''} />
         )}
 
         {/* TAB 5: PII & UNUSED GOOGLE APPS */}

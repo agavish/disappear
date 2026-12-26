@@ -18,6 +18,13 @@ import { parseRfc4180Csv } from '../shared/csv.js';
 import { loadPlaybooks, findPlaybook } from '../backend/playbooks.js';
 import { buildRiskGraph, renderTriageHtml } from '../backend/riskGraph.js';
 import { buildAutopilotPlan, runAutopilot } from './autopilot.js';
+import {
+  buildMentionDorks,
+  classifyMentionUrl,
+  renderMentionsHtml,
+  DARK_WEB_NEUTRALIZATION_KIT,
+  GOOGLE_REMOVAL_TOOLS,
+} from '../backend/mentionsRadar.js';
 
 const args = process.argv.slice(2);
 const command = args[0] || 'help';
@@ -485,6 +492,62 @@ async function cmdAutopilot() {
   });
 }
 
+async function cmdMentions() {
+  const fullName = getFlag('name', '');
+  const email = getFlag('email', '');
+  const city = getFlag('city', '');
+  const company = getFlag('company', '');
+  const username = getFlag('username', '');
+  const urlsFlag = getFlag('urls', '');
+  const hasPii = args.includes('--pii');
+  const isDeletedOnSource = args.includes('--deleted');
+  const verifyContact = args.includes('--verify');
+  const htmlOut = getFlag('html', '');
+
+  if (!fullName && !email && !username && !urlsFlag) {
+    console.error('Usage: disappear mentions --name "Full Name" [--email <e>] [--city <c>] [--urls "https://..."] [--pii] [--deleted] [--verify] [--html out.html] [--json]');
+    process.exit(1);
+  }
+
+  const dorks = buildMentionDorks({ fullName, email, city, company, username });
+  const rawUrls = urlsFlag ? urlsFlag.split(',').map((u) => u.trim()).filter(Boolean) : [];
+  const mentions = [];
+  for (const u of rawUrls.slice(0, 25)) {
+    mentions.push(await classifyMentionUrl(u, { email, fullName, hasPii, isDeletedOnSource, verifyContact }));
+  }
+
+  if (htmlOut) {
+    fs.writeFileSync(htmlOut, renderMentionsHtml({ fullName, email, dorks, mentions }), 'utf8');
+  }
+
+  output(
+    {
+      dorks,
+      mentions,
+      googleTools: GOOGLE_REMOVAL_TOOLS,
+      darkWebNeutralization: DARK_WEB_NEUTRALIZATION_KIT,
+      htmlWritten: htmlOut || null,
+    },
+    (r) => {
+      console.log(`\nWeb Mentions & Google De-Index Radar (${r.dorks.length} search queries, ${r.mentions.length} URLs classified)\n`);
+      for (const d of r.dorks) {
+        console.log(`- ${d.title}\n  ${d.googleUrl}`);
+      }
+      if (r.mentions.length > 0) {
+        console.log('\nClassified Mention URLs:');
+        for (const m of r.mentions) {
+          if (!m.valid) {
+            console.log(`  ! Invalid URL: ${m.error}`);
+            continue;
+          }
+          console.log(`  - [${m.primaryChannel}] ${m.url}${m.verifiedEmail ? ` (verified: ${m.verifiedEmail})` : ''}`);
+        }
+      }
+      if (htmlOut) console.log(`\nHTML Radar written to: ${htmlOut}`);
+    }
+  );
+}
+
 function cmdHelp() {
   console.log(`
 Disappear CLI — Throw an invisibility cloak over your digital footprint (100% local)
@@ -495,6 +558,7 @@ Commands:
   disappear playbooks [domain] [--json]                 Query open-source verified Site Playbooks (Passkeys, Change Password, Deletion)
   disappear triage-csv <file.csv> [--html out.html]     Minimum-Cut Risk Graph: find the ~5-12 actions that cut 80%+ takeover risk
   disappear autopilot --csv <file> | --domains <a,b>    Human-in-the-loop local Browser Autopilot (Passkeys / Password / Delete queue)
+  disappear mentions --name "Name" [--urls "..."]       Web Mentions, Google De-Index Radar & Dark Web Neutralization Kit
   disappear draft --service <name> --email <e> [--json] Generate GDPR/CCPA deletion request (default: combined)
   disappear checklist [--json]                          List critical security findings (passwords, keys, OAuth, PII)
   disappear audit-csv <file.csv> [--json]               Zero-knowledge local password reuse & breach check (no raw passwords printed)
@@ -517,6 +581,9 @@ switch (command) {
     break;
   case 'autopilot':
     await cmdAutopilot();
+    break;
+  case 'mentions':
+    await cmdMentions();
     break;
   case 'draft':
     cmdDraft();
