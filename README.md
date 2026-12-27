@@ -59,18 +59,19 @@ flowchart LR
 
 ## Quick Start (1 Command · Node.js 20+)
 
-No cloning, no manual builds, no cloud accounts — run straight from GitHub:
+No cloning, no manual builds, no cloud accounts:
 
 ```bash
-# Option A — Launch the full local Web UI (auto-picks free port & opens your browser)
-npx github:agavish/disappear
-
-# Option B — Generate & open a 1-page interactive Removal Sheet HTML for your email
-npx github:agavish/disappear report you@gmail.com
-
-# Option C — Install globally once, then run `disappear` anytime
-npm i -g github:agavish/disappear
+# Option A — 1-line installer (macOS / Linux, installs `disappear` to ~/.local/bin)
+curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash
 disappear
+
+# Option B — Direct npm global install via HTTPS tarball (works even with npm EALLOWGIT)
+npm i -g https://github.com/agavish/disappear/archive/refs/heads/main.tar.gz
+disappear
+
+# Option C — Generate & open a 1-page interactive Removal Sheet HTML for your email
+disappear report you@gmail.com
 ```
 
 <details>
