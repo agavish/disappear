@@ -546,6 +546,24 @@ test('Web Mentions & Google De-Index Radar: generates dorks, routes brokers/dele
   assert.equal(parsed.mentions[0].primaryChannel, 'google_results_about_you');
 });
 
+test('1-Command Removal Sheet: disappear report --offline generates self-contained HTML with zero guessed emails', () => {
+  const outHtml = path.join(os.tmpdir(), `disappear-report-${Date.now()}.html`);
+  try {
+    const out = runCli(['report', 'alice@example.com', '--offline', '--no-open', '--out', outHtml, '--json']);
+    const meta = JSON.parse(out);
+    assert.equal(meta.email, 'alice@example.com');
+    assert.equal(meta.dataBrokersIncluded, 12);
+    assert.ok(fs.existsSync(outHtml), 'Expected standalone HTML report to be written');
+    const html = fs.readFileSync(outHtml, 'utf8');
+    assert.ok(html.includes('Disappear — Recommended Removal Sheet'));
+    assert.ok(html.includes('https://myaccount.google.com/connections?filters=3,4'));
+    assert.ok(!html.includes('privacy@radaris.com'), 'Bounced privacy@radaris.com must never appear in report');
+  } finally {
+    fs.rmSync(outHtml, { force: true });
+  }
+});
+
+
 
 
 

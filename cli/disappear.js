@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
 import {
   DATA_BROKERS,
   enrichServiceInfo,
@@ -18,6 +19,7 @@ import { parseRfc4180Csv } from '../shared/csv.js';
 import { loadPlaybooks, findPlaybook } from '../backend/playbooks.js';
 import { buildRiskGraph, renderTriageHtml } from '../backend/riskGraph.js';
 import { buildAutopilotPlan, runAutopilot } from './autopilot.js';
+import { renderRemovalSheetHtml } from '../backend/reportRenderer.js';
 import {
   buildMentionDorks,
   classifyMentionUrl,
@@ -27,10 +29,16 @@ import {
 } from '../backend/mentionsRadar.js';
 
 const args = process.argv.slice(2);
-const command = args[0] || 'help';
+const command = args[0] || 'ui';
 const jsonMode = args.includes('--json');
 const saveMode = args.includes('--save');
 const offlineMode = args.includes('--offline');
+
+function openExternalTarget(target) {
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
+  const cmdArgs = process.platform === 'win32' ? ['/c', 'start', '', target] : [target];
+  execFile(cmd, cmdArgs, () => {});
+}
 
 function saveFindingsToLocalBridge(scanRecord, breaches) {
   const dir = path.join(os.homedir(), '.disappear');
@@ -548,17 +556,104 @@ async function cmdMentions() {
   );
 }
 
+async function cmdUi() {
+  const port = Number.parseInt(getFlag('port', process.env.PORT || '8080'), 10) || 8080;
+  const noOpen = args.includes('--no-open');
+  const { startServer } = await import('../server.js');
+  const { url } = await startServer({ port, autoPort: true });
+  if (!noOpen) {
+    openExternalTarget(url);
+  }
+  console.log(`Opening ${url} (100% local · press Ctrl+C to stop)`);
+}
+
+async function cmdReport() {
+  const email = (args[1] || getFlag('email')).trim().toLowerCase();
+  if (!email || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
+    console.error('Usage: disappear report <email> [--out disappear-report.html] [--no-open] [--offline] [--json]');
+    process.exit(1);
+  }
+  const outPath = path.resolve(getFlag('out', 'disappear-report.html'));
+  const noOpen = args.includes('--no-open') || jsonMode;
+  const breachesMap = new Map();
+
+  if (!offlineMode) {
+    try {
+      const resp = await fetch(
+        `https://api.xposedornot.com/v1/breach-analytics?email=${encodeURIComponent(email)}`,
+        { headers: { 'User-Agent': 'DisappearCLI/1.1', Accept: 'application/json' } }
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const details = data?.ExposedBreaches?.breaches_details;
+        if (Array.isArray(details)) {
+          for (const item of details) {
+            const name = String(item.breach || 'Unknown').trim();
+            const exposedData = String(item.xposed_data || '').split(/[;,]/).map((s) => s.trim()).filter(Boolean);
+            const enriched = enrichServiceInfo(name, item.domain || '');
+            breachesMap.set(name.toLowerCase(), {
+              serviceName: name,
+              domain: enriched.domain,
+              isComboList: Boolean(enriched.isComboList),
+              note: enriched.note || '',
+              breachDate: item.xposed_date || 'Unknown',
+              exposedData,
+              severity: classifySeverity(exposedData),
+              deleteUrl: enriched.deleteUrl,
+              privacyEmail: enriched.privacyEmail,
+            });
+          }
+        }
+      }
+    } catch {
+      // Fall back gracefully to data brokers + offline sheet
+    }
+  }
+
+  const breaches = dedupeBreachesByDomain(Array.from(breachesMap.values()));
+  const scannedAt = new Date().toISOString();
+  const html = renderRemovalSheetHtml({ email, breaches, scannedAt });
+  fs.writeFileSync(outPath, html, 'utf8');
+
+  if (!noOpen) {
+    openExternalTarget(outPath);
+  }
+
+  output(
+    {
+      email,
+      scannedAt,
+      outPath,
+      actionableBreaches: breaches.filter((b) => !b.isComboList).length,
+      comboListsExcluded: breaches.filter((b) => b.isComboList).length,
+      dataBrokersIncluded: DATA_BROKERS.length,
+    },
+    (r) => {
+      console.log(`\nDisappear Removal Sheet ready: ${r.outPath}`);
+      console.log(
+        `Actionable breaches: ${r.actionableBreaches} | Data brokers: ${r.dataBrokersIncluded} | Excluded compilations: ${r.comboListsExcluded}`
+      );
+    }
+  );
+}
+
 function cmdHelp() {
   console.log(`
 Disappear CLI — Throw an invisibility cloak over your digital footprint (100% local)
 
+Quick Start:
+  disappear                                             Start local Web UI (auto-port) & open browser
+  disappear report <email> [--out sheet.html]           Generate & open 1-page interactive Removal Sheet HTML
+
 Commands:
-  disappear scan <email> [--json]                       Scan live breach feeds + match delete URLs & verified privacy emails
-  disappear brokers [--json]                            List 12 major data brokers with opt-out links & verified emails
-  disappear playbooks [domain] [--json]                 Query open-source verified Site Playbooks (Passkeys, Change Password, Deletion)
+  disappear ui [--port 8080] [--no-open]                Start local Web UI server on 127.0.0.1
+  disappear report <email> [--out file.html] [--json]   Scan breaches + brokers and build 1-page interactive HTML sheet
+  disappear scan <email> [--save] [--json]              Scan live breach feeds + match delete URLs & verified privacy emails
   disappear triage-csv <file.csv> [--html out.html]     Minimum-Cut Risk Graph: find the ~5-12 actions that cut 80%+ takeover risk
   disappear autopilot --csv <file> | --domains <a,b>    Human-in-the-loop local Browser Autopilot (Passkeys / Password / Delete queue)
+  disappear playbooks [domain] [--json]                 Query open-source verified Site Playbooks (Passkeys, Change Password, Deletion)
   disappear mentions --name "Name" [--urls "..."]       Web Mentions, Google De-Index Radar & Dark Web Neutralization Kit
+  disappear brokers [--json]                            List 12 major data brokers with opt-out links & verified emails
   disappear draft --service <name> --email <e> [--json] Generate GDPR/CCPA deletion request (default: combined)
   disappear checklist [--json]                          List critical security findings (passwords, keys, OAuth, PII)
   disappear audit-csv <file.csv> [--json]               Zero-knowledge local password reuse & breach check (no raw passwords printed)
@@ -567,6 +662,12 @@ Commands:
 }
 
 switch (command) {
+  case 'ui':
+    await cmdUi();
+    break;
+  case 'report':
+    await cmdReport();
+    break;
   case 'scan':
     await cmdScan();
     break;
@@ -594,6 +695,9 @@ switch (command) {
   case 'audit-csv':
     await cmdAuditCsv();
     break;
+  case 'help':
+  case '-h':
+  case '--help':
   default:
     cmdHelp();
 }

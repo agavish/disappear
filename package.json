@@ -1,9 +1,12 @@
 {
   "name": "disappear",
-  "version": "1.0.0",
-  "description": "100% local privacy tool: scan email breaches, connect Gmail to unsubscribe & send GDPR/CCPA deletion requests, audit reused passwords, and track critical security fixes with zero server storage.",
+  "version": "1.1.0",
+  "description": "100% local, zero-server-storage privacy toolkit: scan breaches, generate 1-page GDPR/CCPA removal sheets, collapse 100+ compromised passwords via Minimum-Cut Risk Graph, and revoke unused Google OAuth apps.",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/agavish/disappear.git"
@@ -11,11 +14,24 @@
   "bin": {
     "disappear": "./cli/disappear.js"
   },
+  "files": [
+    "dist",
+    "server.js",
+    "backend",
+    "cli",
+    "playbooks",
+    "shared",
+    "README.md",
+    "AGENTS.md",
+    "llms.txt",
+    "LICENSE"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "prepare": "npm run build",
     "start": "node server.js",
-    "check": "node --check server.js && node --check backend/directory.js && node --check shared/csv.js && node --check cli/disappear.js && node --check evals/run_evals.js && node --check evals/hard_evals.js",
+    "check": "node --check server.js && node --check backend/directory.js && node --check backend/playbooks.js && node --check backend/riskGraph.js && node --check backend/mentionsRadar.js && node --check backend/privacyVerifier.js && node --check backend/reportRenderer.js && node --check shared/csv.js && node --check cli/disappear.js && node --check cli/autopilot.js && node --check evals/run_evals.js && node --check evals/hard_evals.js",
     "eval": "node --test evals/run_evals.js evals/hard_evals.js",
     "eval:hard": "node --test evals/hard_evals.js",
     "verify": "npm run check && npm run build && npm run eval"

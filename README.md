@@ -57,29 +57,35 @@ flowchart LR
 
 ---
 
-## Quick Start (Run Locally)
+## Quick Start (1 Command · Node.js 20+)
 
-Requires **Node.js 20+** (or **Bun**).
+No cloning, no manual builds, no cloud accounts — run straight from GitHub:
+
+```bash
+# Option A — Launch the full local Web UI (auto-picks free port & opens your browser)
+npx github:agavish/disappear
+
+# Option B — Generate & open a 1-page interactive Removal Sheet HTML for your email
+npx github:agavish/disappear report you@gmail.com
+
+# Option C — Install globally once, then run `disappear` anytime
+npm i -g github:agavish/disappear
+disappear
+```
+
+<details>
+<summary>Local development / contributing from source</summary>
 
 ```bash
 git clone https://github.com/agavish/disappear.git
 cd disappear
 npm install
 npm run build
-npm start
+npm start        # API + built app on http://localhost:8080 (auto-port fallback if 8080 is busy)
+# or hot-reload: npm run dev (Vite on :5173 proxying /api to :8080)
 ```
 
-Open **http://localhost:8080** in your browser.
-
-For hot-reload development:
-
-```bash
-# Terminal 1 — local API server on 127.0.0.1:8080
-npm start
-
-# Terminal 2 — Vite dev server on :5173 (proxies /api to :8080)
-npm run dev
-```
+</details>
 
 ---
 

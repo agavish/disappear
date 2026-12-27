@@ -411,7 +411,7 @@ app.post('/api/oauth/parse', (req, res) => {
       riskFlag: 'medium',
       status: 'active',
       privacyEmail: enriched.privacyEmail.slice(0, 254),
-      revokeUrl: 'https://myaccount.google.com/connections',
+      revokeUrl: 'https://myaccount.google.com/connections?filters=3,4',
     });
 
     if (apps.length >= 50) break;
@@ -428,6 +428,37 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, HOST, () => {
-  console.log(`Disappear listening on http://localhost:${PORT}`);
-});
+export function startServer({ port = PORT, host = HOST, autoPort = false } = {}) {
+  return new Promise((resolve, reject) => {
+    let currentPort = Number(port) || 8080;
+    const maxPort = autoPort ? currentPort + 20 : currentPort;
+
+    const tryListen = () => {
+      const server = app.listen(currentPort, host, () => {
+        const url = `http://localhost:${currentPort}`;
+        console.log(`Disappear listening on ${url}`);
+        resolve({ server, port: currentPort, url });
+      });
+      server.on('error', (err) => {
+        if (err && err.code === 'EADDRINUSE' && currentPort < maxPort) {
+          currentPort += 1;
+          tryListen();
+        } else {
+          reject(err);
+        }
+      });
+    };
+
+    tryListen();
+  });
+}
+
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isDirectRun) {
+  startServer({ port: PORT, host: HOST, autoPort: !process.env.PORT }).catch((err) => {
+    console.error('Failed to start Disappear:', err.message);
+    process.exit(1);
+  });
+}
+
