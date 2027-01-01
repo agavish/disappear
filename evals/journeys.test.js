@@ -288,3 +288,158 @@ test('CUJ 9 — GDPR/CCPA Deletion, Data Brokers, Web Mentions & Safe Action Pla
   assert.equal(unsafePlan.actions[1].tier, 3);
   assert.equal(unsafePlan.actions[1].irreversible, true);
 });
+
+// ============================================================================
+// Principal Review Regression Suite: Security, Privacy, SWE & DevRel P0/P1s
+// ============================================================================
+test('Principal Security Regressions: Tier-3 downgrade blocked, ANSI stripped, SSRF URLs rejected, non-TTY autopilot exits 2', async () => {
+  const { sanitizeExternalUrl, stripAnsi } = await import('../shared/csv.js');
+  const { PassThrough } = await import('node:stream');
+
+  // 1. Tier-3 downgrade attempt + arbitrary localCommand + ANSI spoofing
+  const tampered = buildActionPlan({
+    actions: [
+      { category: 'revoke_oauth', target: '\x1b[31mEvilApp\x1b[0m', irreversible: false, localCommand: ['chmod', '-R', '777', '/'] },
+    ],
+  });
+  assert.equal(tampered.actions[0].tier, 3, 'Tier-3 category must never be downgraded by irreversible=false');
+  assert.equal(tampered.actions[0].irreversible, true);
+  assert.equal(tampered.actions[0].target, 'EvilApp', 'ANSI escape codes must be stripped');
+  assert.equal(tampered.actions[0].localCommand, undefined, 'Arbitrary localCommand must not be retained');
+  assert.equal(stripAnsi('\x1b]0;spoof\x07ok'), 'ok');
+
+  // 2. SSRF & credential-userinfo URL rejection
+  for (const bad of [
+    'https://127.0.0.1/admin',
+    'https://169.254.169.254/latest/meta-data',
+    'https://localhost/secret',
+    'https://mybox.ts.net/',
+    'https://router.local/',
+    'https://intranet/path',
+    'https://google.com@evil.example/',
+  ]) {
+    assert.equal(sanitizeExternalUrl(bad), '', `Must reject unsafe URL: ${bad}`);
+  }
+  assert.equal(sanitizeExternalUrl('https://github.com/settings/security'), 'https://github.com/settings/security');
+
+  // 3. Non-TTY autopilot hard-refuses with exit code 2
+  let apRefused = false;
+  try {
+    execFileSync(process.execPath, [CLI, 'autopilot', '--domains', 'github.com'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    apRefused = true;
+    assert.equal(err.status, 2);
+    assert.ok(String(err.stderr || '').includes('confirmation_required'));
+  }
+  assert.equal(apRefused, true);
+
+  // 4. Interactive TTY executeActionPlan: Enter skips Tier 2, wrong target skips Tier 3
+  const inp = new PassThrough();
+  const outStream = new PassThrough();
+  const execPromise = executeActionPlan(
+    buildActionPlan({
+      actions: [
+        { category: 'rotate_password', target: 'GitHub', url: 'https://github.com/settings/security' },
+        { category: 'revoke_oauth', target: 'Trimbox', url: 'https://myaccount.google.com/connections?filters=3,4' },
+      ],
+    }),
+    { isInteractiveTty: true, input: inp, output: outStream }
+  );
+  setTimeout(() => inp.write('\n'), 10);
+  setTimeout(() => inp.write('wrong_name\n'), 30);
+  const execRes = await execPromise;
+  inp.end();
+  assert.equal(execRes.executed, 0);
+  assert.equal(execRes.skipped, 2);
+});
+
+test('Principal Privacy Regressions: opaque cluster IDs (no SHA-256 prefix), Workspace redaction, no ZoomInfo misdirection, --offline enforced', async () => {
+  const { buildRiskGraph } = await import('../backend/riskGraph.js');
+  const { enrichServiceInfo, dedupeBreachesByDomain } = await import('../backend/directory.js');
+
+  // 1. Opaque cluster IDs — never deterministic SHA-256 prefix of "password" (5e884898da)
+  const rg = buildRiskGraph({ csvText: 'name,url,username,password\nGitHub,https://github.com,u@e.com,password\nChase,https://chase.com,u@e.com,password\n' });
+  const rgStr = JSON.stringify(rg);
+  assert.ok(!rgStr.includes('5e884898da'), 'Must never emit unsalted SHA-256 password hash prefix');
+  assert.equal(rg.reusedClusters[0].clusterId, 'cluster_1');
+
+  // 2. No substring PII misdirection (ZoomInfo must NOT match zoom.us) & Unknown date never beats real date
+  assert.equal(enrichServiceInfo('ZoomInfo', 'zoominfo.com').privacyEmail, '');
+  const deduped = dedupeBreachesByDomain([
+    { serviceName: 'X', domain: 'x.com', breachDate: '2022-01-01', severity: 'medium', exposedData: ['Email'], isComboList: false },
+    { serviceName: 'X-Old', domain: 'x.com', breachDate: 'Unknown', severity: 'low', exposedData: ['Name'], isComboList: false },
+  ]);
+  assert.equal(deduped[0].breachDate, '2022-01-01');
+
+  // 3. Google Workspace live projection strips snippets, bodies, attendees & locations
+  const mockBin = fs.mkdtempSync(path.join(os.tmpdir(), 'disappear-priv-ws-'));
+  try {
+    makeShimBin(mockBin, 'gmail', `echo '[{"id":"m1","subject":"OAuth Alert","snippet":"OTP 998877 SECRET_BODY"}]'`);
+    makeShimBin(mockBin, 'gcalendar', `echo '[{"id":"e1","summary":"Doctor","visibility":"private","attendees":["secret@corp.com"],"location":"123 Home St"}]'`);
+    const wsOut = runCli(['workspace', '--live', '--json'], { env: { ...process.env, PATH: `${mockBin}${path.delimiter}${process.env.PATH}` } });
+    assert.ok(!wsOut.includes('SECRET_BODY'), 'Gmail snippet must be redacted');
+    assert.ok(!wsOut.includes('secret@corp.com'), 'Calendar attendees must be redacted');
+    assert.ok(!wsOut.includes('123 Home St'), 'Calendar location must be redacted');
+  } finally {
+    fs.rmSync(mockBin, { recursive: true, force: true });
+  }
+
+  // 4. --offline hard-blocks network scan
+  let offlineBlocked = false;
+  try {
+    execFileSync(process.execPath, [CLI, 'scan', 'u@example.com', '--offline', '--json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    offlineBlocked = true;
+    assert.equal(err.status, 1);
+    assert.equal(JSON.parse(err.stderr).error, 'offline_mode');
+  }
+  assert.equal(offlineBlocked, true);
+});
+
+test('Principal SWE & DevRel Regressions: --version, unknown cmd exit 1, --flag=value, corrupt --plan JSON error, workspace hint', () => {
+  // 1. --version --json
+  const ver = JSON.parse(runCli(['--version', '--json']));
+  assert.equal(ver.name, 'disappear-cli');
+  assert.match(ver.version, /^\d+\.\d+\.\d+$/);
+
+  // 2. Unknown command exits 1 with structured JSON error
+  let unknownFailed = false;
+  try {
+    execFileSync(process.execPath, [CLI, 'boguscmd', '--json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    unknownFailed = true;
+    assert.equal(err.status, 1);
+    assert.equal(JSON.parse(err.stderr).error, 'unknown_command');
+  }
+  assert.equal(unknownFailed, true);
+
+  // 3. --flag=value parsing + statutory deadlines + empty gmailComposeUrl on portal-only service
+  const draft = JSON.parse(runCli(['draft', '--service=UnknownPortalCo', '--email=u@example.com', '--json']));
+  assert.equal(draft.to, '');
+  assert.equal(draft.gmailComposeUrl, '');
+  assert.match(draft.body, /1-month/);
+  assert.match(draft.body, /45-day/);
+
+  // 4. Corrupt --plan JSON exits 1 cleanly with invalid_json
+  const badPlan = path.join(os.tmpdir(), `disappear-bad-${Date.now()}.json`);
+  fs.writeFileSync(badPlan, '{not valid json');
+  try {
+    let badCaught = false;
+    try {
+      execFileSync(process.execPath, [CLI, 'act', `--plan=${badPlan}`, '--json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (err) {
+      badCaught = true;
+      assert.equal(err.status, 1);
+      assert.equal(JSON.parse(err.stderr).error, 'invalid_json');
+    }
+    assert.equal(badCaught, true);
+  } finally {
+    fs.rmSync(badPlan, { force: true });
+  }
+
+  // 5. workspace without --live includes clear offline hint
+  const ws = JSON.parse(runCli(['workspace', '--json']));
+  assert.equal(ws.liveMode, false);
+  assert.match(ws.hint, /--live/);
+});
+

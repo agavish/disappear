@@ -5,8 +5,18 @@ import { enrichServiceInfo } from './directory.js';
 
 const CROWN_TIERS = new Set(['identity', 'financial', 'crown_jewel']);
 
-function hashPasswordCluster(pw) {
-  return 'cluster_' + crypto.createHash('sha256').update(String(pw)).digest('hex').slice(0, 10);
+function makeClusterIdGenerator() {
+  const ephemeralKey = crypto.randomBytes(32);
+  const digestToOpaque = new Map();
+  return (pw) => {
+    const digest = crypto.createHmac('sha256', ephemeralKey).update(String(pw)).digest('hex');
+    let id = digestToOpaque.get(digest);
+    if (!id) {
+      id = `cluster_${digestToOpaque.size + 1}`;
+      digestToOpaque.set(digest, id);
+    }
+    return id;
+  };
 }
 
 function isWeakPassword(pw) {
@@ -51,12 +61,13 @@ export function buildRiskGraph({ csvText = '', accounts = null, breachedDomains 
     (breachedDomains || []).map((d) => extractRegistrableDomain(d) || String(d).toLowerCase()).filter(Boolean)
   );
 
-  // Pass 1: Hash passwords into reuse clusters & classify every account tier
+  // Pass 1: Hash passwords into opaque per-run reuse clusters & classify every account tier
+  const nextClusterId = makeClusterIdGenerator();
   const clusterMap = new Map();
   const normalized = rawAccounts.map((acc, idx) => {
     const tierInfo = inferDomainTier(acc.url || acc.name);
     const domain = tierInfo.domain || extractRegistrableDomain(acc.url || acc.name);
-    const clusterId = hashPasswordCluster(acc.password);
+    const clusterId = nextClusterId(acc.password);
     const weak = isWeakPassword(acc.password);
     const breached = Boolean(domain && breachedSet.has(domain));
 
@@ -189,7 +200,6 @@ export function buildRiskGraph({ csvText = '', accounts = null, breachedDomains 
       enriched.action = 'rotate_password';
       enriched.targetUrl = item.changePasswordUrl;
       buckets.lowPriority.push(enriched);
-      totalRiskPoints += riskPoints;
     } else {
       enriched.action = 'keep';
       enriched.targetUrl = '';
@@ -270,7 +280,3 @@ export function buildRiskGraph({ csvText = '', accounts = null, breachedDomains 
     minimumCutQueue,
   };
 }
-
-/**
- * Generates a self-contained 1-page interactive HTML Minimum-Cut Triage Sheet from a Risk Graph report.
- */

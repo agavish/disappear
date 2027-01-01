@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/assets/cover.jpg" alt="Disappear — Privacy CLI Built for AI Agents, Operated by Humans" width="100%" />
+  <img src="https://disappear.gavish.ai/cover.jpg" alt="Disappear — Privacy CLI Built for AI Agents, Operated by Humans" width="100%" />
 </p>
 
 <p align="center">
@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/built%20for-AI%20agents%20%C2%B7%20human%20operated-141413?style=flat-square" alt="Built for AI Agents, Operated by Humans" />
   <img src="https://img.shields.io/badge/dependencies-0%20(pure%20Node%2020%2B)-15803D?style=flat-square" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/mutations-3--tier%20human%20approval-B91C1C?style=flat-square" alt="3-Tier Human Approval" />
-  <img src="https://img.shields.io/badge/evals-14%2F14%20suites%20passing-15803D?style=flat-square" alt="14/14 Evals Passing" />
+  <img src="https://img.shields.io/badge/tests-passing-15803D?style=flat-square" alt="Tests Passing" />
 </p>
 
 <h3 align="center">
@@ -43,7 +43,7 @@ npm i -g disappear-cli && disappear
 
 Or run with **zero install** (ideal for AI agents):
 ```bash
-npx disappear-cli doctor --json
+npx -y disappear-cli doctor --json
 ```
 
 *(Prefer a standalone local install without npm? `curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash`)*

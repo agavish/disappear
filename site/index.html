@@ -58,11 +58,11 @@
         "name": "Disappear",
         "alternateName": "Disappear CLI",
         "url": "https://disappear.gavish.ai/",
-        "downloadUrl": "https://raw.githubusercontent.com/agavish/disappear/main/install.sh",
+        "downloadUrl": "https://www.npmjs.com/package/disappear-cli",
         "codeRepository": "https://github.com/agavish/disappear",
         "applicationCategory": "SecurityApplication",
         "operatingSystem": "macOS, Linux, Windows (WSL)",
-        "softwareVersion": "2.0.0",
+        "softwareVersion": "2.0.1",
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": true,
         "offers": {
@@ -82,23 +82,23 @@
         "description": "A 100% local, zero-dependency privacy CLI designed for AI agents operating on behalf of humans. Audits fragmented breaches, collapses 100+ leaked passwords into ~8 Crown Jewel actions via a Minimum-Cut Risk Graph, uses zero-bounce verified Site Playbooks, and gates every mutation behind 3-tier human approval.",
         "featureList": [
           "100% local execution with zero external npm dependencies and 73ms cold start",
-          "Minimum-Cut Risk Graph password CSV triage with in-memory SHA-256 hashing and zero raw password leaks",
-          "3-tier human confirmation gate with non-TTY hard refusal (exit code 2)",
-          "Zero-bounce verified Site Playbooks and GDPR Art. 17 / CCPA deletion drafting",
-          "Machine-readable --json output on every command, plus /llms.txt and universal SKILL.md"
+          "Minimum-Cut Risk Graph password CSV triage with opaque per-run cluster IDs and zero raw password leaks",
+          "3-tier human confirmation gate with non-TTY hard refusal (exit code 2) on act and autopilot",
+          "Zero-bounce verified Site Playbooks and statutory GDPR Art. 17 / CCPA §1798.105 deletion drafting",
+          "Machine-readable --json output on every command, plus /llms.txt, /llms-full.txt, and universal SKILL.md"
         ]
       },
       {
         "@type": "HowTo",
         "@id": "https://disappear.gavish.ai/#howto",
         "name": "How to minimize your digital footprint with Disappear and your AI agent",
-        "description": "Install Disappear locally in under 1 second, let your AI agent run grounded read-only audits, and approve only the mutations you want.",
+        "description": "Install Disappear locally in 1 line via npm, let your AI agent run grounded read-only audits, and approve only the mutations you want.",
         "step": [
           {
             "@type": "HowToStep",
             "position": 1,
-            "name": "Install Disappear locally",
-            "text": "Run curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash (requires Node.js 20+, installs in under 1 second with zero npm dependencies)."
+            "name": "Install Disappear locally via npm",
+            "text": "Run npm i -g disappear-cli && disappear (or npx -y disappear-cli doctor --json for zero-install agent runs; requires Node.js 20+ with 0 external dependencies)."
           },
           {
             "@type": "HowToStep",
@@ -775,6 +775,7 @@
             <span><span class="ok">●</span> 100% Local (No Cloud DB)</span>
             <span><span class="ok">●</span> Node 20+ · 0 Dependencies</span>
             <span><span class="ok">●</span> MIT Open Source</span>
+            <span><a href="https://www.npmjs.com/package/disappear-cli" target="_blank" rel="noopener" style="text-decoration:underline;color:var(--ink);">npm ↗</a></span>
             <span><a href="https://github.com/agavish/disappear" target="_blank" rel="noopener" style="text-decoration:underline;color:var(--ink);">GitHub ↗</a></span>
           </div>
         </div>
@@ -794,7 +795,7 @@
     <span class="t-pine">━━━━━━━━━━━</span>
 <span class="t-dim">─────────────────────────────────────────────</span>
 
-<span class="t-dim">$</span> disappear triage-csv passwords.csv --json
+<span class="t-dim">$</span> disappear triage-csv passwords.csv
 <span class="t-pine">✔</span> 134 leaked logins collapsed → <span class="t-bold">8 Crown Jewels</span>
 <span class="t-pine">✔</span> Cuts <span class="t-bold">84%</span> of account-takeover blast radius
 <span class="t-pine">✔</span> Raw passwords leaked to stdout/LLM: <span class="t-bold">0</span>
@@ -1009,7 +1010,7 @@ Type exact target name to confirm: <span class="t-bold">_</span></div>
           <div>
             <h2>Install in 1 second. Hand it to your agent.</h2>
             <p class="sec-lead">
-              Pure Node.js 20+ ESM with zero external dependencies. Works behind corporate npm restrictions and installs straight into <code>~/.disappear</code>.
+              Pure Node.js 20+ ESM with zero external dependencies. Install globally via npm, run ephemerally with <code>npx -y</code>, or use our 1-line installer behind strict corporate npm policies.
             </p>
           </div>
         </div>
@@ -1023,13 +1024,13 @@ Type exact target name to confirm: <span class="t-bold">_</span></div>
 
           <div class="tab-panel active" id="tab-install">
             <div class="code-block" id="code-install"># Option 1: Zero-install for AI agents (npm)
-npx disappear-cli doctor --json
+npx -y disappear-cli doctor --json
 
 # Option 2: Global npm install
-npm install -g disappear-cli
+npm i -g disappear-cli &amp;&amp; disappear
 
 # Option 3: 1-line local install (&lt;1s, bypasses strict npm policies)
-curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash<button class="copy-inline" data-copy="npx disappear-cli doctor --json">Copy npx</button></div>
+curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash<button class="copy-inline" data-copy="npx -y disappear-cli doctor --json">Copy npx</button></div>
             <div class="tab-note">
               <span>0 external dependencies · Node.js 20+ · publishes as <code>disappear-cli</code> on npm.</span>
               <span>

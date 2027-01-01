@@ -1,101 +1,103 @@
 import dns from 'node:dns/promises';
+import net from 'node:net';
+import { extractRegistrableDomain, isPrivateOrReservedIp, sanitizeExternalUrl } from '../shared/csv.js';
 
+const PRIVACY_PATHS = ['/privacy', '/privacy-policy', '/legal/privacy-policy'];
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-const PRIVACY_PATHS = ['/privacy', '/privacy-policy', '/legal/privacy-policy', '/about/privacy', '/legal/privacy'];
-const BLOCKED_EMAIL_PARTS = ['.png', '.jpg', '.jpeg', '.svg', '.webp', 'example.com', 'sentry', 'wixpress', 'noreply', 'no-reply'];
+const MAX_BODY_BYTES = 512 * 1024;
+const MAX_REDIRECTS = 3;
 
-function isSafePublicDomain(domain) {
-  const clean = String(domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  if (!clean || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(clean)) return false;
-  if (clean === 'localhost' || clean.endsWith('.local') || clean.endsWith('.internal') || clean.endsWith('.ts.net')) {
-    return false;
+function normalizePublicDomain(domain) {
+  const clean = String(domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/:\d+$/, '');
+  if (!clean || !clean.includes('.') || net.isIP(clean)) return '';
+  if (!/^[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]$/.test(clean)) return '';
+  if (/(^localhost$|\.(local|internal|localhost|ts\.net|home\.arpa)$)/i.test(clean)) return '';
+  return clean;
+}
+
+async function assertPublicHost(hostname) {
+  const clean = normalizePublicDomain(hostname);
+  if (!clean) return false;
+  try {
+    const addrs = await dns.lookup(clean, { all: true });
+    if (!addrs.length) return false;
+    return addrs.every((a) => !isPrivateOrReservedIp(a.address));
+  } catch { return false; }
+}
+
+async function readBoundedText(res, maxBytes = MAX_BODY_BYTES) {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { chunks.push(value.subarray(0, value.byteLength - (total - maxBytes))); break; }
+      chunks.push(value);
+    }
+  } finally { reader.cancel().catch(() => {}); }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
+}
+
+async function safeFetchHttps(startUrl, timeoutMs) {
+  let current = sanitizeExternalUrl(startUrl);
+  for (let hop = 0; hop <= MAX_REDIRECTS && current; hop += 1) {
+    const u = new URL(current);
+    if (!(await assertPublicHost(u.hostname))) return null;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(current, {
+        redirect: 'manual',
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'DisappearCLI/2.0 (Privacy Contact Verifier)', Accept: 'text/html,text/plain' },
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location');
+        res.body?.cancel().catch(() => {});
+        if (!loc) return null;
+        current = sanitizeExternalUrl(new URL(loc, current).toString());
+        continue;
+      }
+      if (!res.ok) { res.body?.cancel().catch(() => {}); return null; }
+      const html = await readBoundedText(res);
+      return { url: current, html };
+    } catch { return null; }
+    finally { clearTimeout(timer); }
   }
-  return true;
+  return null;
 }
 
-function rankPrivacyEmail(email) {
-  const local = email.split('@')[0] || '';
-  if (/^(dpo|dataprotection|dataprivacy|privacy|gdpr|ccpa|datarequests)$/.test(local)) return 0;
-  if (/privacy|dpo|gdpr|data/.test(local)) return 1;
-  if (/^(legal|compliance|security)$/.test(local)) return 2;
-  if (/^(support|help|contact|info)$/.test(local)) return 3;
-  return 4;
-}
+const scoreEmail = (e) => (/^(privacy|dpo|dataprotection|gdpr|ccpa)@/.test(e) ? 0 : /^(legal|security|compliance)@/.test(e) ? 1 : /^(support|help|contact)@/.test(e) ? 2 : 3);
 
 /**
- * Verifies DNS MX records and scrapes official privacy policy paths on a public domain
- * to extract ONLY genuinely published privacy emails — never guesses `privacy@domain`.
+ * Verifies privacy contact email for a public domain via MX + bounded SSRF-safe HTTPS privacy page scan.
+ * Never fabricates `privacy@<domain>` and rejects cross-domain regulator/vendor emails.
  */
-export async function verifyPrivacyContact(domain, { timeoutMs = 5000 } = {}) {
-  if (!isSafePublicDomain(domain)) {
-    return { domain: '', hasMx: false, verifiedEmail: '', removalChannel: 'invalid_domain', sourceUrl: '' };
-  }
+export async function verifyPrivacyContact(rawDomain, { timeoutMs = 4500 } = {}) {
+  const domain = normalizePublicDomain(rawDomain);
+  if (!domain) return { domain: '', hasMx: false, verifiedEmail: '', candidates: [], sourceUrl: '', channel: 'portal_only' };
+  const targetRegDomain = extractRegistrableDomain(domain);
 
   let hasMx = false;
-  try {
-    const mx = await dns.resolveMx(domain);
-    hasMx = Array.isArray(mx) && mx.length > 0;
-  } catch {
-    hasMx = false;
-  }
+  try { hasMx = (await dns.resolveMx(domain)).length > 0; } catch { hasMx = false; }
+  if (!hasMx) return { domain, hasMx: false, verifiedEmail: '', candidates: [], sourceUrl: '', channel: 'portal_only' };
 
-  if (!hasMx) {
-    return {
-      domain,
-      hasMx: false,
-      verifiedEmail: '',
-      removalChannel: 'dead_or_no_mx',
-      sourceUrl: '',
-    };
-  }
-
-  for (const path of PRIVACY_PATHS) {
-    const url = `https://${domain}${path}`;
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-      const res = await fetch(url, {
-        signal: ctrl.signal,
-        redirect: 'follow',
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DisappearPrivacyVerifier/1.0)' },
-      });
-      clearTimeout(timer);
-      if (!res.ok) continue;
-
-      const text = await res.text();
-      const found = Array.from(new Set((text.match(EMAIL_RE) || []).map((e) => e.toLowerCase())))
-        .filter((e) => !BLOCKED_EMAIL_PARTS.some((b) => e.includes(b)))
-        .sort((a, b) => rankPrivacyEmail(a) - rankPrivacyEmail(b));
-
-      if (found.length > 0) {
-        return {
-          domain,
-          hasMx: true,
-          verifiedEmail: found[0],
-          candidates: found.slice(0, 5),
-          removalChannel: 'email_and_portal',
-          sourceUrl: res.url || url,
-        };
-      }
-      return {
-        domain,
-        hasMx: true,
-        verifiedEmail: '',
-        candidates: [],
-        removalChannel: 'portal_only',
-        sourceUrl: res.url || url,
-      };
-    } catch {
-      // Try next privacy path
+  for (const p of PRIVACY_PATHS) {
+    const page = await safeFetchHttps(`https://${domain}${p}`, timeoutMs);
+    if (!page) continue;
+    const found = Array.from(new Set(
+      (page.html.match(EMAIL_RE) || [])
+        .map((e) => e.toLowerCase())
+        .filter((e) => !/(example\.com|sentry\.io|w3\.org|schema\.org|\.(png|jpg|svg|webp|js|css)$)/.test(e))
+        .filter((e) => extractRegistrableDomain(e.split('@')[1]) === targetRegDomain)
+    )).sort((a, b) => scoreEmail(a) - scoreEmail(b));
+    if (found.length) {
+      return { domain, hasMx: true, verifiedEmail: found[0], candidates: found.slice(0, 5), sourceUrl: page.url, channel: 'email_and_portal' };
     }
   }
-
-  return {
-    domain,
-    hasMx: true,
-    verifiedEmail: '',
-    candidates: [],
-    removalChannel: 'portal_only',
-    sourceUrl: `https://${domain}/privacy`,
-  };
+  return { domain, hasMx, verifiedEmail: '', candidates: [], sourceUrl: '', channel: 'portal_only' };
 }

@@ -1,9 +1,28 @@
+import net from 'node:net';
+import { execFile } from 'node:child_process';
+
 const TWO_PART_SUFFIXES = new Set([
   'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'com.au', 'net.au', 'org.au', 'edu.au',
   'co.il', 'org.il', 'ac.il', 'gov.il', 'net.il', 'co.jp', 'ne.jp', 'or.jp', 'ac.jp',
   'com.br', 'net.br', 'org.br', 'co.nz', 'org.nz', 'govt.nz', 'co.za', 'org.za',
   'com.mx', 'org.mx', 'com.sg', 'com.hk', 'com.tw', 'com.cn', 'co.in', 'net.in', 'org.in', 'co.kr', 'com.tr', 'com.ar',
 ]);
+
+const PRIVATE_HOST_RE = /(^localhost$|\.(local|localhost|internal|lan|home|corp|ts\.net|home\.arpa)$)/i;
+
+export function isPrivateOrReservedIp(ip) {
+  const s = String(ip || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!s) return true;
+  if (s.startsWith('::ffff:')) return isPrivateOrReservedIp(s.slice(7));
+  if (net.isIPv4(s)) {
+    const [a, b] = s.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+  }
+  if (net.isIPv6(s)) {
+    return s === '::' || s === '::1' || /^(fc|fd|fe[89ab]|ff)/i.test(s);
+  }
+  return true;
+}
 
 export function extractRegistrableDomain(rawHost) {
   const host = String(rawHost || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/:\d+$/, '').replace(/^www\./, '');
@@ -14,14 +33,43 @@ export function extractRegistrableDomain(rawHost) {
   return TWO_PART_SUFFIXES.has(lastTwo) && parts.length >= 3 ? parts.slice(-3).join('.') : lastTwo;
 }
 
+/** Validates public external HTTPS URLs; rejects userinfo, IPs, localhost, single-label, .local/.ts.net. */
 export function sanitizeExternalUrl(raw, { allowHttp = false } = {}) {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
   if (!trimmed || /[\r\n\0]/.test(trimmed)) return '';
   try {
     const u = new URL(trimmed);
-    return u.protocol === 'https:' || (allowHttp && u.protocol === 'http:') ? u.toString() : '';
+    if (u.protocol !== 'https:' && !(allowHttp && u.protocol === 'http:')) return '';
+    if (u.username || u.password) return '';
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (!host || !host.includes('.') || net.isIP(host) || PRIVATE_HOST_RE.test(host)) return '';
+    return u.toString();
   } catch { return ''; }
+}
+
+/** Strips ANSI CSI/OSC escape sequences and C0/C1 control characters from untrusted terminal strings. */
+export function stripAnsi(str) {
+  return String(str ?? '')
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+    .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
+}
+
+/** Cross-platform safe browser launcher (no cmd.exe shell interpolation on Windows). */
+export function openBrowser(url) {
+  const safe = sanitizeExternalUrl(url);
+  if (!safe) return false;
+  if (process.platform === 'darwin') {
+    execFile('open', [safe], () => {});
+  } else if (process.platform === 'win32') {
+    execFile('rundll32.exe', ['url.dll,FileProtocolHandler', safe], () => {});
+  } else if (process.env.WSL_DISTRO_NAME) {
+    execFile('wslview', [safe], (err) => { if (err) execFile('xdg-open', [safe], () => {}); });
+  } else {
+    execFile('xdg-open', [safe], () => {});
+  }
+  return true;
 }
 
 /** RFC 4180 CSV parser (strips BOM, preserves multiline/spaces, unescapes ""). */

@@ -5,17 +5,25 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-const PATH_DIRS = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
 
 function hasBin(bin) {
-  for (const dir of PATH_DIRS) {
-    try { fs.accessSync(path.join(dir, bin), fs.constants.X_OK); return true; } catch { /* next */ }
+  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  const exts = process.platform === 'win32' ? (process.env.PATHEXT || '.EXE;.CMD;.BAT').split(';').filter(Boolean) : [''];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const full = path.join(dir, `${bin}${ext}`);
+      try {
+        if (!fs.statSync(full).isFile()) continue;
+        if (process.platform !== 'win32') fs.accessSync(full, fs.constants.X_OK);
+        return true;
+      } catch { /* next */ }
+    }
   }
   return false;
 }
 
-async function safeExec(cmd, args, timeout = 3500) {
-  try { return { ok: true, out: (await execFileAsync(cmd, args, { encoding: 'utf8', timeout })).stdout.trim() }; }
+async function safeExec(cmd, args, timeout = 3500, maxBuffer = 4 * 1024 * 1024) {
+  try { return { ok: true, out: (await execFileAsync(cmd, args, { encoding: 'utf8', timeout, maxBuffer })).stdout.trim() }; }
   catch { return { ok: false, out: '' }; }
 }
 
@@ -27,10 +35,18 @@ const parseList = (text) => {
   } catch { return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean); }
 };
 
+/** Strict minimal metadata projection — never leaks email bodies/snippets, Drive descriptions, or attendee lists. */
+const projectGmail = (item) => (typeof item === 'object' && item ? { id: String(item.id || ''), date: String(item.date || item.internalDate || ''), subject: String(item.subject || '').slice(0, 140) } : { id: '', date: '', subject: String(item).slice(0, 140) });
+const projectDrive = (item) => (typeof item === 'object' && item ? { id: String(item.id || ''), name: String(item.name || '').slice(0, 120), mimeType: String(item.mimeType || ''), isPublic: Boolean(item.shared || item.isPublic) } : { id: '', name: String(item).slice(0, 120), mimeType: '', isPublic: false });
+const projectCalendar = (item) => (typeof item === 'object' && item ? { id: String(item.id || ''), summary: String(item.summary || '').slice(0, 120), visibility: String(item.visibility || 'default') } : { id: '', summary: String(item).slice(0, 120), visibility: 'default' });
+
 export async function auditLocalMachine({ live = false } = {}) {
   const platform = process.platform, home = os.homedir(), cwd = process.cwd(), checks = [];
   if (platform === 'darwin' && live) {
-    const [fv, fw] = await Promise.all([safeExec('fdesetup', ['status'], 2500), safeExec('/usr/libexec/ApplicationFirewall/socketfilterfw', ['--getglobalstate'], 2500)]);
+    const [fv, fw] = await Promise.all([
+      safeExec('/usr/bin/fdesetup', ['status'], 2500),
+      safeExec('/usr/libexec/ApplicationFirewall/socketfilterfw', ['--getglobalstate'], 2500),
+    ]);
     checks.push(
       { id: 'disk_encryption', title: 'macOS FileVault Disk Encryption', status: fv.ok && /FileVault is On/i.test(fv.out) ? 'pass' : 'warn', detail: fv.ok && /FileVault is On/i.test(fv.out) ? 'FileVault is On.' : 'Verify FileVault is On in System Settings.', weight: 15 },
       { id: 'firewall', title: 'macOS Application Firewall', status: fw.ok && /enabled/i.test(fw.out) ? 'pass' : 'warn', detail: fw.ok && /enabled/i.test(fw.out) ? 'Firewall is enabled.' : 'Enable Firewall in System Settings.', weight: 10 },
@@ -41,13 +57,20 @@ export async function auditLocalMachine({ live = false } = {}) {
 
   const sshDir = path.join(home, '.ssh');
   if (fs.existsSync(sshDir)) {
-    const mode = (fs.statSync(sshDir).mode & 0o777).toString(8);
-    const pubKeys = fs.readdirSync(sshDir).filter((f) => f.endsWith('.pub'));
-    const legacy = pubKeys.filter((f) => /id_dsa|id_rsa/i.test(f));
-    checks.push(
-      { id: 'ssh_dir_perms', title: '~/.ssh Directory Permissions', status: mode === '700' ? 'pass' : 'fail', detail: mode === '700' ? '~/.ssh is 0700.' : `~/.ssh is 0${mode} — run chmod 700 ~/.ssh`, weight: 10 },
-      { id: 'ssh_key_hygiene', title: 'SSH Key Algorithms', status: legacy.length ? 'warn' : 'pass', detail: !pubKeys.length ? 'No SSH public keys.' : legacy.length ? `Legacy key(s): ${legacy.join(', ')}. Prefer ed25519.` : 'Modern ed25519 key(s) present.', weight: 10 },
-    );
+    const st = fs.lstatSync(sshDir);
+    if (st.isSymbolicLink()) {
+      checks.push({ id: 'ssh_dir_perms', title: '~/.ssh Directory Permissions', status: 'warn', detail: '~/.ssh is a symlink — inspect target permissions manually.', weight: 10 });
+    } else if (platform !== 'win32') {
+      const mode = (st.mode & 0o777).toString(8);
+      checks.push({ id: 'ssh_dir_perms', title: '~/.ssh Directory Permissions', status: mode === '700' ? 'pass' : 'fail', detail: mode === '700' ? '~/.ssh is 0700.' : `~/.ssh is 0${mode} — run chmod 700 ~/.ssh`, weight: 10 });
+    } else {
+      checks.push({ id: 'ssh_dir_perms', title: '~/.ssh Directory Permissions', status: 'info', detail: 'Windows ACLs govern ~/.ssh permissions.', weight: 10 });
+    }
+    if (st.isDirectory()) {
+      const pubKeys = fs.readdirSync(sshDir).filter((f) => f.endsWith('.pub'));
+      const legacy = pubKeys.filter((f) => /id_dsa|id_rsa/i.test(f));
+      checks.push({ id: 'ssh_key_hygiene', title: 'SSH Key Algorithms', status: legacy.length ? 'warn' : 'pass', detail: !pubKeys.length ? 'No SSH public keys.' : legacy.length ? `Legacy key(s): ${legacy.join(', ')}. Prefer ed25519.` : 'Modern ed25519 key(s) present.', weight: 10 });
+    }
   } else checks.push({ id: 'ssh_dir_perms', title: 'SSH Keys', status: 'pass', detail: 'No ~/.ssh directory present.', weight: 10 });
 
   if (fs.existsSync(path.join(cwd, '.env'))) {
@@ -56,8 +79,9 @@ export async function auditLocalMachine({ live = false } = {}) {
     checks.push({ id: 'env_gitignore', title: 'Local .env Ignored by Git', status: ignored ? 'pass' : 'fail', detail: ignored ? '.env matched in .gitignore.' : '.env exists and is NOT in .gitignore!', weight: 15 });
   }
 
-  if (fs.existsSync(path.join(cwd, '.git'))) {
-    const tracked = await safeExec('git', ['ls-files'], 2000);
+  const inGit = fs.existsSync(path.join(cwd, '.git')) || (await safeExec('git', ['-c', 'core.fsmonitor=false', '--no-optional-locks', 'rev-parse', '--is-inside-work-tree'], 1500)).out === 'true';
+  if (inGit) {
+    const tracked = await safeExec('git', ['-c', 'core.fsmonitor=false', '--no-optional-locks', 'ls-files'], 3000, 16 * 1024 * 1024);
     if (tracked.ok) {
       const risky = tracked.out.split(/\r?\n/).filter((f) => /(^|\/)(\.env(\..+)?|id_rsa|id_dsa|.*\.pem|.*\.key|credentials\.json|service[-_]?account.*\.json)$/i.test(f) && !/\.example$|\.sample$/i.test(f));
       checks.push({ id: 'git_tracked_secrets', title: 'Git-Tracked Sensitive Files', status: risky.length ? 'fail' : 'pass', detail: risky.length ? `Tracked sensitive file(s): ${risky.slice(0, 5).join(', ')}` : 'No tracked .env, key, or credential files.', weight: 20 });
@@ -102,6 +126,7 @@ export async function auditGoogleWorkspace({ live = false } = {}) {
   const gmailReady = hasBin('gmail'), driveReady = hasBin('gdrive'), calReady = hasBin('gcalendar');
   const res = {
     auditedAt: new Date().toISOString(), liveMode: Boolean(live),
+    hint: live ? null : 'Live scan skipped (offline mode). Run `disappear workspace --live` to query Gmail, Drive & Calendar.',
     onboarding: {
       gmail: { status: gmailReady ? 'ready' : 'not_connected', requiredScope: 'gmail.readonly (optional)' },
       drive: { status: driveReady ? 'ready' : 'not_connected', requiredScope: 'drive.metadata.readonly (optional)' },
@@ -115,11 +140,11 @@ export async function auditGoogleWorkspace({ live = false } = {}) {
   if (live) {
     const tasks = [];
     if (gmailReady) tasks.push(
-      safeExec('gmail', ['search', 'subject:"was granted access to your Google Account"', '--max', '20', '--json'], 4000).then((r) => { if (r.ok) res.gmail.oauthAlerts = parseList(r.out).slice(0, 20); }),
-      safeExec('gmail', ['search', '"data breach" OR "security incident"', '--max', '20', '--json'], 4000).then((r) => { if (r.ok) res.gmail.signupNotices = parseList(r.out).slice(0, 20); }),
+      safeExec('gmail', ['search', 'subject:"was granted access to your Google Account"', '--max', '20', '--json'], 4000).then((r) => { if (r.ok) res.gmail.oauthAlerts = parseList(r.out).slice(0, 20).map(projectGmail); }),
+      safeExec('gmail', ['search', '"data breach" OR "security incident"', '--max', '20', '--json'], 4000).then((r) => { if (r.ok) res.gmail.signupNotices = parseList(r.out).slice(0, 20).map(projectGmail); }),
     );
-    if (driveReady) tasks.push(safeExec('gdrive', ['search', 'passport OR password OR recovery OR .env', '--max', '20', '--json'], 4000).then((r) => { if (r.ok) res.drive.sensitiveFiles = parseList(r.out).slice(0, 20); }));
-    if (calReady) tasks.push(safeExec('gcalendar', ['list', '--max', '20', '--json'], 4000).then((r) => { if (r.ok) res.calendar.upcomingEvents = parseList(r.out).slice(0, 20); }));
+    if (driveReady) tasks.push(safeExec('gdrive', ['search', 'passport OR password OR recovery OR .env', '--max', '20', '--json'], 4000).then((r) => { if (r.ok) res.drive.sensitiveFiles = parseList(r.out).slice(0, 20).map(projectDrive); }));
+    if (calReady) tasks.push(safeExec('gcalendar', ['list', '--max', '20', '--json'], 4000).then((r) => { if (r.ok) res.calendar.upcomingEvents = parseList(r.out).slice(0, 20).map(projectCalendar); }));
     await Promise.all(tasks);
   }
   return res;

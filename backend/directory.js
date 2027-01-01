@@ -81,10 +81,11 @@ export function isComboListBreach(serviceName = "") {
 export function enrichServiceInfo(serviceName = "", rawDomain = "") {
   if (isComboListBreach(serviceName)) return { domain: "", deleteUrl: "", privacyEmail: "", privacyEmailVerified: false, removalChannel: "combo_list", isComboList: true, note: "Credential stuffing / combo-list compilation — not a single company you can email. Rotate any reused password." };
   const key = String(serviceName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const domainKey = String(rawDomain || "").toLowerCase().replace(/^www\./, "").split(".")[0];
-  const brokerMatch = DATA_BROKERS.find((b) => b.id === key || b.domain.split(".")[0] === domainKey || b.serviceName.toLowerCase().replace(/[^a-z0-9]/g, "") === key);
-  const matched = brokerMatch || SERVICE_DIRECTORY[key] || SERVICE_DIRECTORY[domainKey] || Object.entries(SERVICE_DIRECTORY).find(([k]) => (k.length >= 4 && key.includes(k)) || (domainKey && k.length >= 4 && domainKey.includes(k)))?.[1];
-  const cleanDomain = (matched?.domain || String(rawDomain || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, "").trim()).toLowerCase();
+  const normDomain = String(rawDomain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/:\d+$/, "").replace(/^www\./, "");
+  const domainKey = normDomain.split(".")[0];
+  const brokerMatch = DATA_BROKERS.find((b) => b.id === key || b.domain === normDomain || (domainKey && b.domain.split(".")[0] === domainKey) || b.serviceName.toLowerCase().replace(/[^a-z0-9]/g, "") === key);
+  const matched = brokerMatch || SERVICE_DIRECTORY[key] || (domainKey ? SERVICE_DIRECTORY[domainKey] : null) || null;
+  const cleanDomain = (matched?.domain || normDomain).toLowerCase();
   const deleteUrl = matched?.deleteUrl || (cleanDomain ? `https://${cleanDomain}/privacy` : `https://www.google.com/search?q=${encodeURIComponent(`"${serviceName}" delete account privacy request`)}`);
   const privacyEmail = matched?.privacyEmail || "";
   const privacyEmailVerified = Boolean(privacyEmail);
@@ -98,6 +99,8 @@ export function classifySeverity(exposedData = []) {
   return "low";
 }
 
+const isRealDate = (d) => Boolean(d) && String(d).toLowerCase() !== "unknown";
+
 export function dedupeBreachesByDomain(breaches = []) {
   const sevRank = { high: 0, medium: 1, low: 2 };
   const byKey = new Map();
@@ -108,9 +111,16 @@ export function dedupeBreachesByDomain(breaches = []) {
     else {
       cur.exposedData = Array.from(new Set([...(cur.exposedData || []), ...(b.exposedData || [])])).slice(0, 12);
       if ((sevRank[b.severity] ?? 2) < (sevRank[cur.severity] ?? 2)) cur.severity = b.severity;
-      if (String(b.breachDate || "") > String(cur.breachDate || "")) cur.breachDate = b.breachDate;
+      if (isRealDate(b.breachDate) && (!isRealDate(cur.breachDate) || String(b.breachDate) > String(cur.breachDate))) cur.breachDate = b.breachDate;
       if (b.serviceName && b.serviceName.length < cur.serviceName.length) cur.serviceName = b.serviceName;
     }
   }
-  return Array.from(byKey.values()).sort((a, b) => (Boolean(a.isComboList) !== Boolean(b.isComboList) ? (a.isComboList ? 1 : -1) : ((sevRank[a.severity] ?? 2) - (sevRank[b.severity] ?? 2)) || String(b.breachDate || "").localeCompare(String(a.breachDate || ""))));
+  return Array.from(byKey.values()).sort((a, b) => {
+    if (Boolean(a.isComboList) !== Boolean(b.isComboList)) return a.isComboList ? 1 : -1;
+    const sevDiff = (sevRank[a.severity] ?? 2) - (sevRank[b.severity] ?? 2);
+    if (sevDiff !== 0) return sevDiff;
+    const da = isRealDate(a.breachDate) ? String(a.breachDate) : "";
+    const db = isRealDate(b.breachDate) ? String(b.breachDate) : "";
+    return db.localeCompare(da);
+  });
 }
