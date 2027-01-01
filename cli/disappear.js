@@ -59,6 +59,7 @@ function readJsonSafe(filePath, label = 'JSON file') {
 }
 
 const MANIFEST = [
+  { command: 'start', tier: 'human_gated', args: '[--offline]', summary: 'Interactive Swiss step-by-step privacy wizard (default in TTY, 0 HTML/server)' },
   { command: 'doctor', tier: 'read', args: '[--live] [--json]', summary: 'Detect connected local CLIs (<2ms) + optional live GitHub check' },
   { command: 'workspace', tier: 'read', args: '[--live] [--json]', summary: 'Google Auth onboarding + read-only Gmail, Drive & Calendar privacy audit' },
   { command: 'audit', tier: 'read', args: '[--live] [--json]', summary: 'Local OS/SSH/git-secret hygiene audit + Shield Score' },
@@ -353,7 +354,16 @@ async function cmdPrompt() {
   await out({ track, file, content: fs.readFileSync(path.join(ROOT, file), 'utf8') }, (r) => process.stdout.write(`${r.content}\n`));
 }
 
+async function cmdStart() {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    die('Interactive wizard requires a live terminal TTY. For non-interactive agents, run `disappear help --json` or `disappear doctor --json`.', 2, 'confirmation_required');
+  }
+  const { runWizard } = await import('./wizard.js');
+  await runWizard({ offline: offlineMode });
+}
+
 const ROUTES = {
+  start: cmdStart,
   doctor: cmdDoctor, workspace: cmdWorkspace, audit: cmdAudit, scan: cmdScan,
   'triage-csv': cmdTriageCsv, 'audit-csv': cmdAuditCsv, plan: cmdPlan, act: cmdAct,
   autopilot: cmdAutopilot, playbooks: cmdPlaybooks, mentions: cmdMentions,
@@ -371,4 +381,9 @@ if (rawCmd && !ROUTES[rawCmd]) {
   die(`Unknown command "${rawCmd}". Run \`disappear help --json\` to see available commands.`, 1, 'unknown_command');
 }
 
-await ROUTES[command]();
+// Bare `disappear` in an interactive human terminal launches the step-by-step Swiss CLI wizard
+if (!rawCmd && !jsonMode && process.stdin.isTTY && process.stdout.isTTY) {
+  await cmdStart();
+} else {
+  await ROUTES[command]();
+}

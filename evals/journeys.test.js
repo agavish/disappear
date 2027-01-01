@@ -443,3 +443,34 @@ test('Principal SWE & DevRel Regressions: --version, unknown cmd exit 1, --flag=
   assert.match(ws.hint, /--live/);
 });
 
+test('CUJ 10 — Interactive Step-by-Step Swiss CLI Wizard: completes 5 steps with zero HTML/server & non-TTY start exits 2', async () => {
+  const { runWizard } = await import('../cli/wizard.js');
+  const { PassThrough } = await import('node:stream');
+
+  // 1. Non-TTY `disappear start` hard-refuses with exit code 2
+  let startRefused = false;
+  try {
+    execFileSync(process.execPath, [CLI, 'start', '--json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    startRefused = true;
+    assert.equal(err.status, 2);
+    assert.equal(JSON.parse(err.stderr).error, 'confirmation_required');
+  }
+  assert.equal(startRefused, true);
+
+  // 2. Interactive wizard runs all 5 steps purely in CLI, stages OAuth app, skips execution on Enter
+  const inp = new PassThrough();
+  const outStream = new PassThrough();
+  const wizPromise = runWizard({ offline: true, isInteractiveTty: true, input: inp, output: outStream });
+  setTimeout(() => inp.write('\n'), 20);        // Step 3: skip email
+  setTimeout(() => inp.write('\n'), 45);        // Step 4: skip CSV
+  setTimeout(() => inp.write('Trimbox\n'), 70); // Step 5: stage Trimbox OAuth
+  setTimeout(() => inp.write('\n'), 95);        // Finish without executing
+  const res = await wizPromise;
+  inp.end();
+  assert.equal(res.completedSteps, 5);
+  assert.ok(res.plannedActions >= 1);
+  assert.equal(res.aborted, false);
+});
+
+

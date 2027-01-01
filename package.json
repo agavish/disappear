@@ -50,7 +50,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "check": "node --check backend/directory.js && node --check backend/playbooks.js && node --check backend/riskGraph.js && node --check backend/mentionsRadar.js && node --check backend/privacyVerifier.js && node --check backend/auditors.js && node --check backend/executor.js && node --check shared/csv.js && node --check cli/disappear.js && node --check cli/autopilot.js && node --check cli/tui.js && node --check evals/verify.js && node --check evals/journeys.test.js",
+    "check": "node --check backend/directory.js && node --check backend/playbooks.js && node --check backend/riskGraph.js && node --check backend/mentionsRadar.js && node --check backend/privacyVerifier.js && node --check backend/auditors.js && node --check backend/executor.js && node --check shared/csv.js && node --check cli/disappear.js && node --check cli/autopilot.js && node --check cli/tui.js && node --check cli/wizard.js && node --check evals/verify.js && node --check evals/journeys.test.js",
     "eval": "node --test evals/verify.js evals/journeys.test.js",
     "verify": "npm run check && npm run eval"
   }
