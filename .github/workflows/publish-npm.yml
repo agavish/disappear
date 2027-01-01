@@ -49,9 +49,10 @@ jobs:
           if [ "$LOCAL_VER" = "$NPM_VER" ] || [ -n "$TAG_EXISTS" ]; then
             NEW_VER=$(npm version patch --no-git-tag-version | tr -d 'v')
             echo "Auto-bumped to $NEW_VER"
+            node -e "const fs=require('fs'); let h=fs.readFileSync('site/index.html','utf8'); h=h.replace(/\"softwareVersion\": \"[0-9.]+\"/g,'\"softwareVersion\": \"${NEW_VER}\"').replace(/v[0-9]+\.[0-9]+\.[0-9]+/g,'v${NEW_VER}'); fs.writeFileSync('site/index.html',h);"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json
+            git add package.json site/index.html
             git commit -m "chore(release): v${NEW_VER} [skip ci]"
             git tag -f "v${NEW_VER}"
             git push origin main --tags

@@ -1,4 +1,11 @@
+import fs from 'node:fs';
+
 /** Swiss-Editorial Terminal UI (TUI) for Disappear CLI (respects NO_COLOR & non-TTY). */
+const PKG_VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '2.0.0'; }
+  catch { return '2.0.0'; }
+})();
+
 export const supportsColor = () => process.env.NO_COLOR === undefined && process.env.TERM !== 'dumb' && Boolean(process.stdout.isTTY);
 const c = (code, t) => (supportsColor() ? `\x1b[${code}m${t}\x1b[0m` : String(t));
 
@@ -17,10 +24,10 @@ export function badge(level, label) {
   return `\x1b[${code}m ${up} \x1b[0m`;
 }
 
-export function renderCloakBanner({ subtitle = 'PRIVACY TOOL FOR AI AGENTS · OPERATED BY HUMANS' } = {}) {
+export function renderCloakBanner({ subtitle = 'HANDS-FREE FOR AI AGENTS · HITL FOR APPROVALS ONLY' } = {}) {
   const rule = style.muted('───────────────────────────────────────────────────────────────');
   return [
-    '', `  ${style.muted('┌')} ${style.bold('DISAPPEAR')} ${style.muted('·')} ${style.dim('v2.0 · AGENT PRIVACY CLI')}                  ${style.muted('+')}`, `  ${rule}`,
+    '', `  ${style.muted('┌')} ${style.bold('DISAPPEAR')} ${style.muted('·')} ${style.dim(`v${PKG_VERSION} · AGENTIC PRIVACY CLI`)}           ${style.muted('+')}`, `  ${rule}`,
     `       ${style.bold('▄▄▄▄▄')}     ${style.crimsonBold('●')}       ${style.bold('Privacy cloak for AI agents')}`,
     `     ${style.bold('▄█▀   ▀█▄')}           ${style.dim('operating on behalf of humans.')}`,
     `     ${style.bold('██     ██')}`,
