@@ -1,6 +1,6 @@
 {
   "name": "disappear-cli",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Privacy CLI built for AI agents, operated by humans. 100% local, zero-dependency toolkit for grounded security audits, Minimum-Cut password triage, verified Site Playbooks, zero-bounce GDPR/CCPA deletion, and 3-tier human-approved remediation.",
   "homepage": "https://disappear.gavish.ai",
   "author": "Adam Gavish",
