@@ -563,6 +563,50 @@ test('1-Command Removal Sheet: disappear report --offline generates self-contain
   }
 });
 
+test('3-Tier Safety Gate: plan defaults approved=false, non-TTY act refuses with confirmation_required (exit 2), dry-run executes 0', () => {
+  const planFile = path.join(os.tmpdir(), `disappear-plan-${Date.now()}.json`);
+  try {
+    const planOut = runCli(['plan', '--oauth', 'Trimbox,Mine', '--out', planFile, '--json']);
+    const plan = JSON.parse(planOut);
+    assert.equal(plan.autoExecute, false);
+    assert.equal(plan.totalActions, 2);
+    assert.ok(plan.actions.every((a) => a.approved === false && a.tier === 3 && a.irreversible === true));
+
+    // Dry-run succeeds with 0 executed
+    const dryOut = runCli(['act', '--plan', planFile, '--dry-run', '--json']);
+    const dry = JSON.parse(dryOut);
+    assert.equal(dry.dryRun, true);
+    assert.equal(dry.executed, 0);
+
+    // Non-TTY act without --dry-run MUST refuse with exit code 2 and confirmation_required on stderr
+    let failed = false;
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'cli/disappear.js'), 'act', '--plan', planFile], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (err) {
+      failed = true;
+      assert.equal(err.status, 2, 'Non-TTY act must exit with code 2');
+      assert.ok(String(err.stderr || '').includes('confirmation_required'), 'Must emit confirmation_required on stderr');
+    }
+    assert.equal(failed, true, 'Non-TTY act must never execute silently');
+  } finally {
+    fs.rmSync(planFile, { force: true });
+  }
+});
+
+test('CLI Doctor, Audit & Digital Safety 101 Prompt: return structured JSON and respect NO_COLOR', () => {
+  const doc = JSON.parse(runCli(['doctor', '--json']));
+  assert.ok(Array.isArray(doc.tools) && doc.tools.length >= 5);
+  const aud = JSON.parse(runCli(['audit', '--json']));
+  assert.ok(aud.local.score >= 0 && aud.local.score <= 100);
+  const promptTxt = runCli(['prompt']);
+  assert.ok(promptTxt.includes('2027') && promptTxt.includes('disappear act'));
+});
+
+
 
 
 

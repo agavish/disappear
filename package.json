@@ -1,7 +1,7 @@
 {
   "name": "disappear",
-  "version": "1.1.0",
-  "description": "100% local, zero-server-storage privacy toolkit: scan breaches, generate 1-page GDPR/CCPA removal sheets, collapse 100+ compromised passwords via Minimum-Cut Risk Graph, and revoke unused Google OAuth apps.",
+  "version": "1.2.0",
+  "description": "100% local, Swiss-styled privacy CLI & Digital Safety 101 AI Agent toolkit: grounded audits, Minimum-Cut password triage, 3-tier human-approved remediation, verified Site Playbooks, and zero-bounce GDPR/CCPA deletion.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -21,6 +21,9 @@
     "cli",
     "playbooks",
     "shared",
+    "PROMPT.md",
+    "PROMPTS_BY_ROLE.md",
+    "GUIDE.md",
     "README.md",
     "AGENTS.md",
     "llms.txt",
@@ -31,7 +34,7 @@
     "build": "vite build",
     "prepare": "npm run build",
     "start": "node server.js",
-    "check": "node --check server.js && node --check backend/directory.js && node --check backend/playbooks.js && node --check backend/riskGraph.js && node --check backend/mentionsRadar.js && node --check backend/privacyVerifier.js && node --check backend/reportRenderer.js && node --check shared/csv.js && node --check cli/disappear.js && node --check cli/autopilot.js && node --check evals/run_evals.js && node --check evals/hard_evals.js",
+    "check": "node --check server.js && node --check backend/directory.js && node --check backend/playbooks.js && node --check backend/riskGraph.js && node --check backend/mentionsRadar.js && node --check backend/privacyVerifier.js && node --check backend/reportRenderer.js && node --check backend/auditors.js && node --check backend/executor.js && node --check shared/csv.js && node --check cli/disappear.js && node --check cli/autopilot.js && node --check cli/tui.js && node --check evals/run_evals.js && node --check evals/hard_evals.js",
     "eval": "node --test evals/run_evals.js evals/hard_evals.js",
     "eval:hard": "node --test evals/hard_evals.js",
     "verify": "npm run check && npm run build && npm run eval"

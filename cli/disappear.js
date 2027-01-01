@@ -19,6 +19,7 @@ import { parseRfc4180Csv } from '../shared/csv.js';
 import { loadPlaybooks, findPlaybook } from '../backend/playbooks.js';
 import { buildRiskGraph, renderTriageHtml } from '../backend/riskGraph.js';
 import { buildAutopilotPlan, runAutopilot } from './autopilot.js';
+import { fileURLToPath } from 'node:url';
 import { renderRemovalSheetHtml } from '../backend/reportRenderer.js';
 import {
   buildMentionDorks,
@@ -27,9 +28,15 @@ import {
   DARK_WEB_NEUTRALIZATION_KIT,
   GOOGLE_REMOVAL_TOOLS,
 } from '../backend/mentionsRadar.js';
+import { auditLocalMachine, runDoctorAndDevAudit } from '../backend/auditors.js';
+import { buildActionPlan, executeActionPlan } from '../backend/executor.js';
+import { renderCloakBanner, renderCard, renderRiskBar, badge, style } from './tui.js';
+
+const __cliFilename = fileURLToPath(import.meta.url);
+const CLI_ROOT = path.join(path.dirname(__cliFilename), '..');
 
 const args = process.argv.slice(2);
-const command = args[0] || 'ui';
+const command = args[0] || 'help';
 const jsonMode = args.includes('--json');
 const saveMode = args.includes('--save');
 const offlineMode = args.includes('--offline');
@@ -637,31 +644,233 @@ async function cmdReport() {
   );
 }
 
+function cmdDoctor() {
+  const doc = runDoctorAndDevAudit();
+  output(doc, (r) => {
+    console.log(renderCloakBanner({ subtitle: 'LOCAL ENVIRONMENT & CONNECTED CLIs DOCTOR' }));
+    console.log(
+      renderCard('Connected Local Data Sources (Read-Only Detection)', [
+        ...r.tools.map((t) => `${badge(t.status === 'ready' ? 'pass' : 'info', t.status)}  ${style.bold(t.name)}`),
+        ...(r.liveGithub
+          ? [
+              '',
+              `${badge('pass', 'GitHub Live')}  @${r.liveGithub.login} · 2FA=${r.liveGithub.twoFactorEnabled} · ${r.liveGithub.publicRepos} public / ${r.liveGithub.privateRepos} private repos · ${r.liveGithub.sshKeyCount} SSH keys`,
+            ]
+          : []),
+      ])
+    );
+  });
+}
+
+function cmdAudit() {
+  const local = auditLocalMachine();
+  const dev = runDoctorAndDevAudit();
+  output({ local, dev }, (r) => {
+    console.log(renderCloakBanner({ subtitle: 'GROUNDED LOCAL & DEVELOPER STACK AUDIT' }));
+    console.log(
+      renderCard(`Local Shield Score: ${renderRiskBar(r.local.score)}`, [
+        ...r.local.checks.map((c) => `${badge(c.status, c.status)}  ${style.bold(c.title)} ${style.dim('— ' + c.detail)}`),
+      ])
+    );
+    if (r.dev.liveGithub) {
+      console.log(
+        renderCard('Live GitHub Grounding (Read-Only)', [
+          `${style.bold('@' + r.dev.liveGithub.login)} · 2FA: ${r.dev.liveGithub.twoFactorEnabled ? style.pineBold('Enabled') : style.crimsonBold('Check')}`,
+          `Repos: ${r.dev.liveGithub.publicRepos} public, ${r.dev.liveGithub.privateRepos} private · SSH Keys: ${r.dev.liveGithub.sshKeyCount}`,
+        ])
+      );
+    }
+  });
+}
+
+async function cmdPlan() {
+  const email = getFlag('email', '');
+  const csvPath = getFlag('csv', '');
+  const oauthFlag = getFlag('oauth', '');
+  const outPath = getFlag('out', '');
+  const actions = [];
+
+  const local = auditLocalMachine();
+  for (const c of local.checks) {
+    if (c.id === 'ssh_dir_perms' && c.status === 'fail') {
+      actions.push({
+        id: 'fix_ssh_perms',
+        category: 'fix_ssh_perms',
+        target: '~/.ssh',
+        exactAction: 'Tighten ~/.ssh directory permissions to 0700',
+        impact: 'Restricts ~/.ssh access to your OS user only (reversible).',
+        localCommand: ['chmod', '700', path.join(os.homedir(), '.ssh')],
+        irreversible: false,
+      });
+    }
+  }
+
+  if (csvPath && fs.existsSync(csvPath)) {
+    const report = buildRiskGraph({ csvText: fs.readFileSync(csvPath, 'utf8') });
+    for (const item of report.minimumCutQueue.slice(0, 10)) {
+      actions.push({
+        id: `pw_${item.rank}_${item.domain || item.name}`,
+        category: item.action,
+        target: item.name,
+        exactAction: `${item.action.replace(/_/g, ' ')} on ${item.domain || item.name} (cumulative risk cut ${item.cumulativeRiskReducedPct}%)`,
+        impact: item.action === 'delete_account' ? 'Permanently deletes account/data at this service.' : 'Hardens login with Passkey or unique passphrase.',
+        url: item.targetUrl || '',
+        irreversible: item.action === 'delete_account',
+      });
+    }
+  }
+
+  if (oauthFlag) {
+    for (const appName of oauthFlag.split(',').map((s) => s.trim()).filter(Boolean)) {
+      actions.push({
+        id: `oauth_${appName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+        category: 'revoke_oauth',
+        target: appName,
+        exactAction: `Open Google Connections (?filters=3,4) and revoke OAuth access for "${appName}"`,
+        impact: `Immediately disconnects "${appName}" from your Google Account data.`,
+        url: 'https://myaccount.google.com/connections?filters=3,4',
+        irreversible: true,
+      });
+    }
+  }
+
+  if (email && !offlineMode) {
+    try {
+      const resp = await fetch(
+        `https://api.xposedornot.com/v1/breach-analytics?email=${encodeURIComponent(email)}`,
+        { headers: { 'User-Agent': 'DisappearCLI/1.2', Accept: 'application/json' } }
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const details = data?.ExposedBreaches?.breaches_details || [];
+        for (const item of details.slice(0, 12)) {
+          const name = String(item.breach || 'Unknown').trim();
+          const enriched = enrichServiceInfo(name, item.domain || '');
+          if (enriched.isComboList) continue;
+          actions.push({
+            id: `breach_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+            category: 'delete_account',
+            target: name,
+            exactAction: `Review breach (${item.xposed_date || 'Unknown'}) and delete account or submit erasure`,
+            impact: 'Permanently removes account & personal data at this breached service.',
+            url: enriched.deleteUrl || '',
+            irreversible: true,
+          });
+        }
+      }
+    } catch {
+      // ignore offline hiccup
+    }
+  }
+
+  if (actions.length === 0) {
+    actions.push({
+      id: 'google_results_about_you',
+      category: 'deindex_google',
+      target: 'Google Results About You',
+      exactAction: 'Enable automatic monitoring & 1-click de-indexing for address, phone, email & Gov IDs',
+      impact: 'Removes personal contact info & Gov IDs from Google Search results.',
+      url: GOOGLE_REMOVAL_TOOLS.resultsAboutYou,
+      irreversible: false,
+    });
+  }
+
+  const plan = buildActionPlan({ actions });
+  if (outPath) {
+    fs.writeFileSync(path.resolve(outPath), `${JSON.stringify(plan, null, 2)}\n`, 'utf8');
+  }
+
+  output({ ...plan, planFile: outPath ? path.resolve(outPath) : null }, (r) => {
+    console.log(renderCloakBanner({ subtitle: 'APPROVAL-GATED ACTION PLAN (ZERO AUTO-EXECUTE)' }));
+    console.log(
+      renderCard(`Grounded Plan · ${r.totalActions} Actions (all approved=false)`, [
+        ...r.actions.map(
+          (a) =>
+            `${style.bold(`#${a.rank}`)} ${a.irreversible ? badge('irreversible', 'Tier 3') : badge('warn', 'Tier 2')}  ${style.bold(a.target)} ${style.dim('— ' + a.exactAction)}`
+        ),
+        '',
+        outPath
+          ? `${style.pineBold('Next step:')} disappear act --plan ${outPath} [--playwright]`
+          : `${style.dim('Tip: pass --out plan.json to execute interactively with `disappear act --plan plan.json`')}`,
+      ])
+    );
+  });
+}
+
+async function cmdAct() {
+  const planPath = getFlag('plan', '');
+  if (!planPath || !fs.existsSync(planPath)) {
+    console.error('Usage: disappear act --plan <plan.json> [--playwright] [--dry-run] [--json]');
+    process.exit(1);
+  }
+  const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
+  const dryRun = args.includes('--dry-run');
+  const usePlaywright = args.includes('--playwright');
+  const result = await executeActionPlan(plan, { dryRun, usePlaywright });
+
+  if (result.error === 'confirmation_required') {
+    process.stderr.write(`${JSON.stringify({ error: result.error, message: result.message })}\n`);
+    process.exit(2);
+  }
+
+  output(result, (r) => {
+    console.log(
+      renderCard('Execution Summary (Logged to ~/.disappear/audit.log)', [
+        `Executed: ${style.pineBold(String(r.executed))}  ·  Skipped: ${style.muted(String(r.skipped))}  ·  Aborted: ${r.aborted ? style.crimsonBold('Yes') : 'No'}  ·  Dry-Run: ${r.dryRun}`,
+      ])
+    );
+  });
+}
+
+function cmdPrompt() {
+  const track = getFlag('track', 'master').toLowerCase();
+  const file = track === 'roles' ? 'PROMPTS_BY_ROLE.md' : 'PROMPT.md';
+  const fullPath = path.join(CLI_ROOT, file);
+  if (!fs.existsSync(fullPath)) {
+    console.error(`Prompt file not found: ${file}`);
+    process.exit(1);
+  }
+  const content = fs.readFileSync(fullPath, 'utf8');
+  output({ track, file, content }, () => {
+    process.stdout.write(`${content}\n`);
+  });
+}
+
 function cmdHelp() {
-  console.log(`
-Disappear CLI — Throw an invisibility cloak over your digital footprint (100% local)
-
-Quick Start:
-  disappear                                             Start local Web UI (auto-port) & open browser
-  disappear report <email> [--out sheet.html]           Generate & open 1-page interactive Removal Sheet HTML
-
-Commands:
-  disappear ui [--port 8080] [--no-open]                Start local Web UI server on 127.0.0.1
-  disappear report <email> [--out file.html] [--json]   Scan breaches + brokers and build 1-page interactive HTML sheet
-  disappear scan <email> [--save] [--json]              Scan live breach feeds + match delete URLs & verified privacy emails
-  disappear triage-csv <file.csv> [--html out.html]     Minimum-Cut Risk Graph: find the ~5-12 actions that cut 80%+ takeover risk
-  disappear autopilot --csv <file> | --domains <a,b>    Human-in-the-loop local Browser Autopilot (Passkeys / Password / Delete queue)
-  disappear playbooks [domain] [--json]                 Query open-source verified Site Playbooks (Passkeys, Change Password, Deletion)
-  disappear mentions --name "Name" [--urls "..."]       Web Mentions, Google De-Index Radar & Dark Web Neutralization Kit
-  disappear brokers [--json]                            List 12 major data brokers with opt-out links & verified emails
-  disappear draft --service <name> --email <e> [--json] Generate GDPR/CCPA deletion request (default: combined)
-  disappear checklist [--json]                          List critical security findings (passwords, keys, OAuth, PII)
-  disappear audit-csv <file.csv> [--json]               Zero-knowledge local password reuse & breach check (no raw passwords printed)
-  disappear help                                        Show this help
-`);
+  console.log(renderCloakBanner());
+  console.log(
+    renderCard('Digital Safety 101 · Agent-First Commands (--json on every command)', [
+      `${style.bold('disappear doctor')} [--json]                           Detect connected local CLIs (gh, gmail, gcloud, wrangler, supabase, stripe)`,
+      `${style.bold('disappear audit')} [--json]                            Grounded local OS/SSH/git-secret + live GitHub hygiene audit`,
+      `${style.bold('disappear scan')} <email> [--json]                     Live breach scan (deduped, combo-lists separated, zero guessed emails)`,
+      `${style.bold('disappear triage-csv')} <file.csv> [--json]            Minimum-Cut Risk Graph: find the ~8 actions that cut 80%+ takeover risk`,
+      `${style.bold('disappear plan')} [--csv f] [--oauth "A,B"] [--out f]  Build grounded Action Plan JSON (all mutations approved=false)`,
+      `${style.bold('disappear act')} --plan <plan.json> [--playwright]     3-tier human approval gate (Tier 3 requires typing exact target name)`,
+      `${style.bold('disappear playbooks')} [domain] [--json]               Query open-source verified Site Playbooks (Passkeys, Deletion, Privacy Email)`,
+      `${style.bold('disappear mentions')} --name "Name" [--urls "..."]     OSINT web mentions, Google De-Index & Dark Web Neutralization Kit`,
+      `${style.bold('disappear prompt')} [--track master|roles]             Print the interactive 2027 Digital Safety 101 AI Agent Master Prompt`,
+      `${style.bold('disappear brokers')} [--json]                          List 12 major people-search data brokers with verified opt-out portals`,
+      `${style.bold('disappear draft')} --service <n> --email <e> [--json]  Generate GDPR Art. 17 / CCPA §1798.105 deletion letter`,
+    ])
+  );
 }
 
 switch (command) {
+  case 'doctor':
+    cmdDoctor();
+    break;
+  case 'audit':
+    cmdAudit();
+    break;
+  case 'plan':
+    await cmdPlan();
+    break;
+  case 'act':
+    await cmdAct();
+    break;
+  case 'prompt':
+    cmdPrompt();
+    break;
   case 'ui':
     await cmdUi();
     break;
