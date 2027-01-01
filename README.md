@@ -34,19 +34,22 @@ Most privacy tools either dump 134 raw password alerts on a human or ask you to 
 
 ---
 
-## Quick Start (Node.js 20+ · 0 Dependencies)
+## Quick Start (1-Line npm Install · Node.js 20+ · 0 Dependencies)
 
 ```bash
-# Option 1: Zero-install ephemeral run (ideal for AI agents)
+# Install globally in 1 line and launch Disappear
+npm i -g disappear-cli && disappear
+```
+
+Or run with **zero install** (ideal for AI agents):
+```bash
 npx disappear-cli doctor --json
+```
 
-# Option 2: Global npm install
-npm install -g disappear-cli
+*(Prefer a standalone local install without npm? `curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash`)*
 
-# Option 3: 1-line local install (<1s, bypasses strict npm policies)
-curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash
-
-# Run your first grounded local & Google Workspace checks
+Once installed, run your first grounded checks:
+```bash
 disappear doctor
 disappear workspace
 disappear audit
