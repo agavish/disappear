@@ -29,6 +29,7 @@ const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 const COMMAND_MANIFEST = [
   { command: 'doctor', tier: 'read', args: '[--live] [--json]', summary: 'Detect connected local CLIs (<2ms) + optional live GitHub check' },
+  { command: 'workspace', tier: 'read', args: '[--live] [--json]', summary: 'Google Auth onboarding + read-only Gmail, Drive & Calendar privacy audit (with zero-auth fallbacks)' },
   { command: 'audit', tier: 'read', args: '[--live] [--json]', summary: 'Local OS/SSH/git-secret hygiene audit + Shield Score' },
   { command: 'scan', tier: 'read', args: '<email> [--json]', summary: 'Live breach scan (deduped, combo-lists excluded, zero guessed emails)' },
   { command: 'triage-csv', tier: 'read', args: '<file.csv> [--json]', summary: 'Minimum-Cut Risk Graph: top ~8 actions cutting 80%+ takeover risk' },
@@ -423,8 +424,28 @@ function cmdPrompt() {
   output({ track, file, content }, () => process.stdout.write(`${content}\n`));
 }
 
+async function cmdWorkspace() {
+  const { auditGoogleWorkspace } = await import('../backend/auditors.js');
+  const res = await auditGoogleWorkspace({ live: liveMode });
+  output(res, async (r) => {
+    const { renderCloakBanner, renderCard, badge, style } = await import('./tui.js');
+    console.log(renderCloakBanner({ subtitle: 'GOOGLE WORKSPACE ONBOARDING · GMAIL, DRIVE & CALENDAR' }));
+    console.log(
+      renderCard('Google Auth Status (100% Optional · Zero-Blocker Fallbacks)', [
+        `${badge(r.onboarding.gmail.status === 'ready' ? 'pass' : 'info', r.onboarding.gmail.status)}  ${style.bold('Gmail')} — ${r.onboarding.gmail.requiredScope}`,
+        `${badge(r.onboarding.drive.status === 'ready' ? 'pass' : 'info', r.onboarding.drive.status)}  ${style.bold('Google Drive')} — ${r.onboarding.drive.requiredScope}`,
+        `${badge(r.onboarding.calendar.status === 'ready' ? 'pass' : 'info', r.onboarding.calendar.status)}  ${style.bold('Google Calendar')} — ${r.onboarding.calendar.requiredScope}`,
+        '',
+        `OAuth Alerts: ${r.gmail.oauthAlerts.length} · Breach/Signup Notices: ${r.gmail.signupNotices.length}`,
+        `Sensitive Drive Files: ${r.drive.sensitiveFiles.length} · Calendar Events: ${r.calendar.upcomingEvents.length}`,
+      ])
+    );
+  });
+}
+
 const ROUTES = {
   doctor: cmdDoctor,
+  workspace: cmdWorkspace,
   audit: cmdAudit,
   scan: cmdScan,
   'triage-csv': cmdTriageCsv,

@@ -153,7 +153,9 @@ export async function runDoctorAndDevAudit({ live = false } = {}) {
   const home = os.homedir();
   const probes = [
     { id: 'gh', name: 'GitHub CLI (gh)', bin: 'gh' },
-    { id: 'gmail', name: 'Gmail Plugin CLI', bin: 'gmail' },
+    { id: 'gmail', name: 'Gmail CLI (gmail)', bin: 'gmail' },
+    { id: 'gdrive', name: 'Google Drive CLI (gdrive)', bin: 'gdrive' },
+    { id: 'gcalendar', name: 'Google Calendar CLI (gcalendar)', bin: 'gcalendar' },
     { id: 'gcloud', name: 'Google Cloud (gcloud)', bin: 'gcloud' },
     { id: 'wrangler', name: 'Cloudflare (wrangler)', bin: 'wrangler' },
     { id: 'supabase', name: 'Supabase CLI', bin: 'supabase' },
@@ -202,3 +204,95 @@ export async function runDoctorAndDevAudit({ live = false } = {}) {
     ],
   };
 }
+
+function parseJsonOrLines(text) {
+  if (!text) return [];
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed.messages)) return parsed.messages;
+    if (Array.isArray(parsed.files)) return parsed.files;
+    if (Array.isArray(parsed.items)) return parsed.items;
+    if (Array.isArray(parsed.events)) return parsed.events;
+    return [parsed];
+  } catch {
+    return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  }
+}
+
+/**
+ * Read-only Google Workspace Privacy Audit (Onboarding Auth + Gmail + Drive + Calendar).
+ * Every integration is optional: returns instant zero-auth fallbacks when a CLI is absent.
+ */
+export async function auditGoogleWorkspace({ live = false } = {}) {
+  const gmailReady = hasBinaryInPath('gmail');
+  const driveReady = hasBinaryInPath('gdrive');
+  const calReady = hasBinaryInPath('gcalendar');
+
+  const result = {
+    auditedAt: new Date().toISOString(),
+    liveMode: Boolean(live),
+    onboarding: {
+      gmail: { status: gmailReady ? 'ready' : 'not_connected', requiredScope: 'gmail.readonly (optional)' },
+      drive: { status: driveReady ? 'ready' : 'not_connected', requiredScope: 'drive.metadata.readonly (optional)' },
+      calendar: { status: calReady ? 'ready' : 'not_connected', requiredScope: 'calendar.readonly (optional)' },
+      zeroBlockerNote: 'Every Google integration is 100% optional. Use the fallback URLs below if you prefer zero OAuth permissions.',
+    },
+    gmail: {
+      connected: gmailReady,
+      oauthAlerts: [],
+      signupNotices: [],
+      fallbackQueries: [
+        'subject:"was granted access to your Google Account"',
+        '("verify your email" OR "welcome to") -category:promotions',
+        '"data breach" OR "security incident" OR "unauthorized access"',
+      ],
+      fallbackUrl: 'https://myaccount.google.com/connections?filters=3,4',
+    },
+    drive: {
+      connected: driveReady,
+      sensitiveFiles: [],
+      fallbackSearchUrls: [
+        { label: 'Sensitive Docs (passport / tax / SSN / password)', url: 'https://drive.google.com/drive/search?q=passport%20OR%20password%20OR%20ssn%20OR%20tax%20OR%20recovery' },
+        { label: 'Shared Externally / Public Links', url: 'https://drive.google.com/drive/search?q=visibility:anyoneWithLink' },
+      ],
+    },
+    calendar: {
+      connected: calReady,
+      upcomingEvents: [],
+      fallbackUrl: 'https://calendar.google.com/calendar/u/0/r/settings',
+    },
+  };
+
+  if (live) {
+    const tasks = [];
+    if (gmailReady) {
+      tasks.push(
+        safeExecAsync('gmail', ['search', 'subject:"was granted access to your Google Account"', '--max', '20', '--json'], 4000).then((r) => {
+          if (r.ok) result.gmail.oauthAlerts = parseJsonOrLines(r.out).slice(0, 20);
+        }),
+        safeExecAsync('gmail', ['search', '"data breach" OR "security incident"', '--max', '20', '--json'], 4000).then((r) => {
+          if (r.ok) result.gmail.signupNotices = parseJsonOrLines(r.out).slice(0, 20);
+        }),
+      );
+    }
+    if (driveReady) {
+      tasks.push(
+        safeExecAsync('gdrive', ['search', 'passport OR password OR recovery OR .env', '--max', '20', '--json'], 4000).then((r) => {
+          if (r.ok) result.drive.sensitiveFiles = parseJsonOrLines(r.out).slice(0, 20);
+        }),
+      );
+    }
+    if (calReady) {
+      tasks.push(
+        safeExecAsync('gcalendar', ['list', '--max', '20', '--json'], 4000).then((r) => {
+          if (r.ok) result.calendar.upcomingEvents = parseJsonOrLines(r.out).slice(0, 20);
+        }),
+      );
+    }
+    await Promise.all(tasks);
+  }
+
+  return result;
+}
+
