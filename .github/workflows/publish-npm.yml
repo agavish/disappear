@@ -1,27 +1,71 @@
-name: Publish disappear-cli to npm
+name: Auto-Version & Publish disappear-cli to npm
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'cli/**'
+      - 'playbooks/**'
+      - 'shared/**'
+      - 'package.json'
+      - 'SKILL.md'
+      - 'PROMPT.md'
+      - 'PROMPTS_BY_ROLE.md'
+      - 'GUIDE.md'
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'llms.txt'
   workflow_dispatch:
 
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
+
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 jobs:
   publish:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-      - name: Verify before publish
+      - name: Verify all 18 test suites before release
         run: npm run verify
+      - name: Auto-bump patch version if already published on npm
+        id: ver
+        run: |
+          LOCAL_VER=$(node -p "require('./package.json').version")
+          NPM_VER=$(npm view disappear-cli version 2>/dev/null || echo "0.0.0")
+          echo "Local: $LOCAL_VER | npm: $NPM_VER"
+          if [ "$LOCAL_VER" = "$NPM_VER" ]; then
+            NEW_VER=$(npm version patch --no-git-tag-version | tr -d 'v')
+            echo "Auto-bumped to $NEW_VER"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package.json
+            git commit -m "chore(release): v${NEW_VER} [skip ci]"
+            git tag -f "v${NEW_VER}"
+            git push origin main --tags
+            echo "version=${NEW_VER}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${LOCAL_VER}" >> "$GITHUB_OUTPUT"
+          fi
       - name: Dry-run tarball inspection
         run: npm pack --dry-run
       - name: Publish to npmjs.org via OIDC Trusted Publishing
         run: npm publish --provenance --access public
+      - name: Tag release if not yet tagged
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          if ! git rev-parse "v${VER}" >/dev/null 2>&1; then
+            git tag "v${VER}"
+            git push origin "v${VER}"
+          fi
