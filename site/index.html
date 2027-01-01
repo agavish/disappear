@@ -4,15 +4,173 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Disappear — Privacy CLI Built for AI Agents, Operated by Humans</title>
-  <meta name="description" content="A 100% local, zero-dependency Swiss-styled privacy CLI built for AI agents operating on behalf of humans. Navigate fragmented breaches, collapse 134 password alerts into 8 actions, and gate every mutation behind 3-tier human approval." />
+  <meta name="description" content="Disappear is a 100% local, zero-dependency privacy CLI built for AI agents (Claude Code, Antigravity, Codex, Cursor, Gemini) operating on behalf of humans. Audit breaches, collapse 134 password alerts into 8 actions, and gate every mutation behind 3-tier human approval." />
+  <meta name="keywords" content="privacy CLI, AI agent security, local data removal, breach scanner CLI, GDPR deletion automation, OAuth audit, password triage, Minimum-Cut risk graph, Claude Code skill, llms.txt, open source privacy tool" />
+  <meta name="author" content="Adam Gavish" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="canonical" href="https://disappear.gavish.ai/" />
+
+  <!-- Open Graph -->
+  <meta property="og:site_name" content="Disappear" />
   <meta property="og:title" content="Disappear — Privacy CLI Built for AI Agents, Operated by Humans" />
   <meta property="og:description" content="100% local, 0 dependencies, 73ms cold start. Your AI agent navigates the breach chaos; you hold the keys." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://disappear.gavish.ai" />
+  <meta property="og:url" content="https://disappear.gavish.ai/" />
+  <meta property="og:image" content="https://disappear.gavish.ai/cover.jpg" />
+  <meta property="og:image:alt" content="Disappear — Swiss-editorial Invisibility Cloak cover for the local privacy CLI built for AI agents" />
+  <meta property="og:locale" content="en_US" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Disappear — Privacy CLI Built for AI Agents, Operated by Humans" />
+  <meta name="twitter:description" content="100% local, 0 dependencies, 73ms cold start. Your AI agent navigates fragmented breaches; you approve every mutation." />
+  <meta name="twitter:image" content="https://disappear.gavish.ai/cover.jpg" />
+  <meta name="twitter:image:alt" content="Disappear — Privacy CLI Built for AI Agents, Operated by Humans" />
+  <meta name="twitter:creator" content="@adamgavish" />
+
+  <!-- AI Agent & Answer Engine Discovery -->
+  <link rel="alternate" type="text/markdown" href="https://disappear.gavish.ai/llms.txt" title="Disappear LLM Context (llms.txt)" />
+  <link rel="alternate" type="text/markdown" href="https://disappear.gavish.ai/llms-full.txt" title="Disappear Full LLM Reference (llms-full.txt)" />
+  <link rel="alternate" type="text/markdown" href="https://disappear.gavish.ai/SKILL.md" title="Disappear Universal Agent Skill (SKILL.md)" />
+
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Structured Data (JSON-LD) for Google & AI Answer Engines -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://disappear.gavish.ai/#website",
+        "url": "https://disappear.gavish.ai/",
+        "name": "Disappear",
+        "description": "Privacy CLI built for AI agents, operated by humans.",
+        "inLanguage": "en-US"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://disappear.gavish.ai/#software",
+        "name": "Disappear",
+        "alternateName": "Disappear CLI",
+        "url": "https://disappear.gavish.ai/",
+        "downloadUrl": "https://raw.githubusercontent.com/agavish/disappear/main/install.sh",
+        "codeRepository": "https://github.com/agavish/disappear",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "macOS, Linux, Windows (WSL)",
+        "softwareVersion": "2.0.0",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "Adam Gavish",
+          "url": "https://gavish.ai",
+          "sameAs": [
+            "https://github.com/agavish",
+            "https://x.com/adamgavish"
+          ]
+        },
+        "description": "A 100% local, zero-dependency privacy CLI designed for AI agents operating on behalf of humans. Audits fragmented breaches, collapses 100+ leaked passwords into ~8 Crown Jewel actions via a Minimum-Cut Risk Graph, uses zero-bounce verified Site Playbooks, and gates every mutation behind 3-tier human approval.",
+        "featureList": [
+          "100% local execution with zero external npm dependencies and 73ms cold start",
+          "Minimum-Cut Risk Graph password CSV triage with in-memory SHA-256 hashing and zero raw password leaks",
+          "3-tier human confirmation gate with non-TTY hard refusal (exit code 2)",
+          "Zero-bounce verified Site Playbooks and GDPR Art. 17 / CCPA deletion drafting",
+          "Machine-readable --json output on every command, plus /llms.txt and universal SKILL.md"
+        ]
+      },
+      {
+        "@type": "HowTo",
+        "@id": "https://disappear.gavish.ai/#howto",
+        "name": "How to minimize your digital footprint with Disappear and your AI agent",
+        "description": "Install Disappear locally in under 1 second, let your AI agent run grounded read-only audits, and approve only the mutations you want.",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "position": 1,
+            "name": "Install Disappear locally",
+            "text": "Run curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash (requires Node.js 20+, installs in under 1 second with zero npm dependencies)."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 2,
+            "name": "Let your AI agent run grounded read-only audits",
+            "text": "Your agent runs disappear doctor --json, disappear audit --json, disappear scan <email> --json, and disappear triage-csv <file.csv> --json, then stages all recommendations into plan.json with approved=false."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 3,
+            "name": "Approve mutations interactively as the human operator",
+            "text": "Run disappear act --plan plan.json in your terminal. Tier 2 reversible changes require explicit y; Tier 3 irreversible deletions require typing the exact target name."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://disappear.gavish.ai/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does Disappear ever send my passwords to an AI model or cloud server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Disappear runs 100% locally with zero cloud storage. Password CSVs are hashed in-memory via SHA-256 and 5-character SHA-1 k-Anonymity prefixes; raw passwords are never printed to stdout, written to disk, or exposed to any LLM."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can an AI agent accidentally delete my accounts or revoke OAuth apps?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Every state-changing action is staged in plan.json with approved=false. Executing disappear act requires a live interactive human terminal (non-TTY shells hard-refuse with exit code 2), explicit y for Tier 2 changes, and typing the exact target name for Tier 3 irreversible actions."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why use a CLI instead of a cloud data-removal SaaS or an MCP server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Cloud data-removal services force you to upload your identity to another centralized database, and MCP servers add heavy upfront context overhead. Disappear is a zero-dependency local CLI with --json contracts, /llms.txt, and /SKILL.md that boots in 73ms and works with any coding agent."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which AI agents work with Disappear?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Disappear works with any AI agent that can run shell commands or read SKILL.md and llms.txt, including Antigravity, Claude Code, OpenAI Codex CLI, Cursor, Windsurf, and Gemini CLI."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I have to grant Gmail or GitHub OAuth permissions to use Disappear?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Every step is 100% optional. Without Gmail OAuth, Disappear falls back to zero-auth public breach scans, direct Google Connections links, and pre-filled mailto or Gmail Compose GDPR deletion drafts."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does Disappear avoid bouncing GDPR deletion emails?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Disappear never fabricates privacy@domain.com addresses. It uses curated, verified privacy emails and official deletion portals from playbooks/sites.json and separates uncontactable combo-lists from real company breaches."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <style>
     :root {
       --paper: #F6F5F0;
@@ -540,13 +698,34 @@
     .foot-links { display: flex; gap: 20px; flex-wrap: wrap; }
     .foot-links a:hover { color: var(--ink); text-decoration: underline; }
 
+    /* 05 FAQ */
+    .faq-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      border-top: 1px solid var(--rule-strong);
+      border-left: 1px solid var(--rule);
+    }
+    .faq-item {
+      padding: 24px;
+      border-right: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      background: var(--surface);
+    }
+    .faq-item h3 {
+      font-family: var(--font-display);
+      font-size: 17px;
+      line-height: 1.25;
+      margin-bottom: 8px;
+    }
+    .faq-item p { font-size: 14px; color: var(--muted); }
+
     @media (max-width: 900px) {
       .hero-grid, .sec-head, .split { grid-template-columns: 1fr; }
       .split-col:first-child { border-right: none; border-bottom: 1.5px solid var(--rule-strong); }
       .metrics { grid-template-columns: repeat(2, 1fr); }
       .metric:nth-child(2) { border-right: none; }
       .metric:nth-child(1), .metric:nth-child(2) { border-bottom: 1px solid var(--rule); }
-      .problem-grid, .frag-grid, .tiers { grid-template-columns: 1fr; }
+      .problem-grid, .frag-grid, .tiers, .faq-grid { grid-template-columns: 1fr; }
       .nav-links .hide-sm { display: none; }
     }
   </style>
@@ -865,19 +1044,59 @@ Guide me ONE step at a time, never ask me to paste raw passwords or keys, and st
           </div>
 
           <div class="tab-panel" id="tab-agent">
-            <div class="code-block" id="code-agent"># Machine-readable endpoints for AI agents
+            <div class="code-block" id="code-agent"># Machine-readable endpoints for AI agents & answer engines
 curl -fsSL https://disappear.gavish.ai/llms.txt
+curl -fsSL https://disappear.gavish.ai/llms-full.txt
 curl -fsSL https://disappear.gavish.ai/SKILL.md
 
 # Runtime JSON capability manifest (62ms)
 disappear help --json<button class="copy-inline" data-copy="disappear help --json">Copy</button></div>
             <div class="tab-note">
-              <span>Direct agent discovery via <code>/llms.txt</code>, <code>/SKILL.md</code>, and <code>--json</code> on every command.</span>
+              <span>Direct agent discovery via <code>/llms.txt</code>, <code>/llms-full.txt</code>, <code>/SKILL.md</code>, and <code>--json</code> on every command.</span>
               <span>
-                <a href="/llms.txt">/llms.txt</a> · <a href="/SKILL.md">/SKILL.md</a>
+                <a href="/llms.txt">/llms.txt</a> · <a href="/llms-full.txt">/llms-full.txt</a> · <a href="/SKILL.md">/SKILL.md</a>
               </span>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 FAQ (Matches FAQPage JSON-LD 1:1 for Google & AI Answer Engines) -->
+    <section id="faq">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-num">05 / FAQ</div>
+          <div>
+            <h2>Common questions from humans &amp; agents.</h2>
+          </div>
+        </div>
+
+        <div class="faq-grid">
+          <article class="faq-item">
+            <h3>Does Disappear ever send my passwords to an AI model or cloud server?</h3>
+            <p>No. Disappear runs 100% locally with zero cloud storage. Password CSVs are hashed in-memory via SHA-256 and 5-character SHA-1 k-Anonymity prefixes; raw passwords are never printed to stdout, written to disk, or exposed to any LLM.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Can an AI agent accidentally delete my accounts or revoke OAuth apps?</h3>
+            <p>No. Every state-changing action is staged in <code>plan.json</code> with <code>approved: false</code>. Executing <code>disappear act</code> requires a live interactive human terminal (non-TTY shells hard-refuse with exit code <code>2</code>), explicit <code>y</code> for Tier 2 changes, and typing the exact target name for Tier 3 irreversible actions.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Why use a CLI instead of a cloud data-removal SaaS or an MCP server?</h3>
+            <p>Cloud data-removal services force you to upload your identity to another centralized database, and MCP servers add heavy upfront context overhead. Disappear is a zero-dependency local CLI with <code>--json</code> contracts, <code>/llms.txt</code>, and <code>/SKILL.md</code> that boots in 73ms and works with any coding agent.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Which AI agents work with Disappear?</h3>
+            <p>Disappear works with any AI agent that can run shell commands or read <code>SKILL.md</code> and <code>llms.txt</code>, including Antigravity, Claude Code, OpenAI Codex CLI, Cursor, Windsurf, and Gemini CLI.</p>
+          </article>
+          <article class="faq-item">
+            <h3>Do I have to grant Gmail or GitHub OAuth permissions to use Disappear?</h3>
+            <p>No. Every step is 100% optional. Without Gmail OAuth, Disappear falls back to zero-auth public breach scans, direct Google Connections links, and pre-filled <code>mailto:</code> or Gmail Compose GDPR deletion drafts.</p>
+          </article>
+          <article class="faq-item">
+            <h3>How does Disappear avoid bouncing GDPR deletion emails?</h3>
+            <p>Disappear never fabricates <code>privacy@domain.com</code> addresses. It uses curated, verified privacy emails and official deletion portals from <code>playbooks/sites.json</code> and separates uncontactable combo-lists from real company breaches.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -889,7 +1108,9 @@ disappear help --json<button class="copy-inline" data-copy="disappear help --jso
       <div class="foot-links">
         <a href="https://github.com/agavish/disappear" target="_blank" rel="noopener">GitHub</a>
         <a href="/llms.txt">llms.txt</a>
+        <a href="/llms-full.txt">llms-full.txt</a>
         <a href="/SKILL.md">SKILL.md</a>
+        <a href="/sitemap.xml">sitemap.xml</a>
         <a href="https://github.com/agavish/disappear/blob/main/GUIDE.md" target="_blank" rel="noopener">Digital Safety 101 Guide</a>
       </div>
     </div>
