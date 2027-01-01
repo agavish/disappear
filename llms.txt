@@ -1,6 +1,6 @@
-# Disappear (v2.0 · Privacy CLI Built for AI Agents, Operated by Humans)
+# Disappear (v2.0 · Agentic Privacy CLI — Hands-Free Prep, HITL Approvals Only)
 
-> A 100% local, zero-dependency privacy CLI designed for AI agents operating on behalf of users, with strict 3-tier human approval on every mutation.
+> A 100% local, zero-dependency agentic privacy CLI that AI agents can run hands-free (drafting GDPR emails & pre-filling DSAR forms in your browser), pausing strictly for human-in-the-loop (HITL) approvals before any Submit, Send, or Revoke.
 
 ## Quick Start
 - Zero-install (npm): `npx -y disappear-cli doctor --json`
@@ -10,12 +10,16 @@
 - Verify: `npm run verify`
 - Commands (`--json` on every command):
   - `disappear help --json`
+  - `disappear onboard`
   - `disappear doctor [--live] --json`
   - `disappear workspace [--live] --json`
   - `disappear audit [--live] --json`
   - `disappear scan <email> --json`
   - `disappear triage-csv <passwords.csv> --json`
   - `disappear plan [--csv <file>] [--oauth "A,B"] [--out plan.json] --json`
+  - `disappear runbook [--plan <plan.json>] [--email <e>] [--name "<Name>"] [--state <state.json>] --json`
+  - `disappear next [--state <state.json>] --json`
+  - `disappear mark <id> <pending|prefilled|awaiting_approval|submitted|blocked_captcha|blocked_auth|skipped|done> --json`
   - `disappear act --plan <plan.json> [--playwright] [--dry-run]`
   - `disappear autopilot (--csv <file> | --domains <a,b>) [--dry-run] --json`
   - `disappear playbooks [domain] --json`
@@ -27,5 +31,5 @@
 
 ## Hard Rules
 - Zero remote storage, zero raw password leaks, zero guessed `privacy@` emails.
-- Every mutation requires explicit 3-tier human confirmation via `disappear act` (non-TTY hard-refuses with exit code 2).
-- See `PROMPT.md`, `GUIDE.md`, and `AGENTS.md`.
+- 2-Phase Agentic HITL: Phase A prep (drafts, form pre-fill) runs hands-free stopping before Submit (`stopBeforeSubmit: true`); Phase B requires explicit human approval (`disappear act` hard-refuses non-TTY with exit code 2).
+- See `SKILL.md`, `PROMPT.md`, `GUIDE.md`, and `AGENTS.md`.
