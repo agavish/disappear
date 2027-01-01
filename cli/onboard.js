@@ -137,7 +137,7 @@ export async function runOnboard({
         const csvIn = await ask(rl, '  Path to passwords.csv (or [Enter] to skip): ');
         if (csvIn === null) { summary.aborted = true; return summary; }
         if (csvIn) {
-          const cleaned = csvIn.replace(/^['"]|['"]$/g, '').replace(/\\ /g, ' ');
+          const cleaned = csvIn.trim().replace(/^['"]+|['"]+$/g, '').replace(/\\([ ()'"&])/g, '$1').trim();
           const resolved = path.resolve(cleaned.replace(/^~/, os.homedir()));
           if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
             const { buildRiskGraph } = await import('../backend/riskGraph.js');
@@ -236,11 +236,11 @@ export async function runOnboard({
     const method = await singleSelect({
       title: 'How would you like to process selected removals?',
       options: [
-        { value: 'portal_and_act', label: 'Interactive browser handoff now (3-Tier Approval Gate)', hint: 'Opens verified settings/deletion portals one by one after you confirm' },
-        { value: 'gdpr_drafts', label: 'Generate GDPR Art. 17 / CCPA §1798.105 drafts + save plan.json', hint: 'Uses verified zero-bounce privacy emails only (portal-only where unverified)' },
+        { value: 'portal_and_act', label: 'Run `disappear act` now (step-by-step 3-Tier Approval Gate)', hint: 'Approve & open each verified portal/fix right here' },
+        { value: 'gdpr_drafts', label: 'Show GDPR Art. 17 / CCPA §1798.105 drafts + save plan.json', hint: 'Uses verified zero-bounce privacy emails only (portal-only where unverified)' },
         { value: 'plan_only', label: 'Save to ~/.disappear/plan.json for later', hint: 'Run `disappear act --plan ~/.disappear/plan.json` whenever ready' },
       ],
-      defaultIndex: 2,
+      defaultIndex: 0,
       input,
       output,
       rl: sharedRl,
@@ -261,8 +261,18 @@ export async function runOnboard({
           : `${badge('info', 'portal only')}     ${style.bold(c.target)} → ${c.url || 'Manual portal'}`
       );
       console.log(renderCard('PHASE 4 / 4 · Zero-Bounce Deletion Channels & Plan Saved', [...draftLines, '', `Plan saved: ${planPath} (0600)`]));
+      if (!sharedRl) {
+        const confirmRl = readline.createInterface({ input, output });
+        const runNow = await ask(confirmRl, '  Run `disappear act` step-by-step right now? [y/N]: ');
+        confirmRl.close();
+        if (runNow && /^(y|yes)$/i.test(runNow)) {
+          if (typeof input.resume === 'function') input.resume();
+          await executeActionPlan(plan, { isInteractiveTty, input, output });
+        }
+      }
     } else if (method === 'portal_and_act') {
-      console.log(renderCard('PHASE 4 / 4 · Launching 3-Tier Human Approval Gate', [`Plan saved: ${planPath} (0600)`]));
+      console.log(renderCard('PHASE 4 / 4 · Running `disappear act` (3-Tier Human Approval Gate)', [`Plan saved: ${planPath} (0600)`]));
+      if (typeof input.resume === 'function') input.resume();
       await executeActionPlan(plan, { isInteractiveTty, input, output });
     } else {
       console.log(renderCard('PHASE 4 / 4 · Action Plan Staged (0 Mutations Executed)', [
