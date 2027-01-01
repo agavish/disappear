@@ -18,13 +18,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
+          node-version: '24'
       - name: Verify before publish
         run: npm run verify
       - name: Dry-run tarball inspection
         run: npm pack --dry-run
-      - name: Publish to npmjs.org
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npmjs.org via OIDC Trusted Publishing
         run: npm publish --provenance --access public
