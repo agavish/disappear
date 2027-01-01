@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disappear — Privacy CLI Built for AI Agents, Operated by Humans</title>
+  <meta name="description" content="A 100% local, zero-dependency Swiss-styled privacy CLI built for AI agents operating on behalf of humans. Navigate fragmented breaches, collapse 134 password alerts into 8 actions, and gate every mutation behind 3-tier human approval." />
+  <meta property="og:title" content="Disappear — Privacy CLI Built for AI Agents, Operated by Humans" />
+  <meta property="og:description" content="100% local, 0 dependencies, 73ms cold start. Your AI agent navigates the breach chaos; you hold the keys." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://disappear.gavish.ai" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #F6F5F0;
+      --surface: #FFFFFF;
+      --surface-alt: #EFECE4;
+      --ink: #141413;
+      --muted: #57564F;
+      --rule: #D6D3C9;
+      --rule-strong: #141413;
+      --pine: #15803D;
+      --pine-bg: #E7F5EC;
+      --crimson: #B91C1C;
+      --crimson-bg: #FDECEC;
+      --ochre: #A16207;
+      --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --max-w: 1120px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background: var(--paper); color: var(--ink); }
+    body {
+      font-family: var(--font-sans);
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    /* Swiss Structural Container */
+    .wrap {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Top Navigation */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(246, 245, 240, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--rule-strong);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      border: 1px solid var(--rule);
+      padding: 2px 7px;
+      background: var(--surface);
+      letter-spacing: 0.04em;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .nav-links a { color: var(--muted); transition: color 0.15s; }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-cta {
+      background: var(--ink);
+      color: var(--paper) !important;
+      padding: 8px 14px;
+      font-weight: 500;
+    }
+    .nav-cta:hover { background: var(--crimson); }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 56px;
+      border-bottom: 1px solid var(--rule-strong);
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 40px;
+      align-items: start;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--crimson);
+      margin-bottom: 20px;
+    }
+    .eyebrow .dot {
+      width: 7px;
+      height: 7px;
+      background: var(--crimson);
+      display: inline-block;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.4rem, 4.8vw, 4rem);
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+      margin-bottom: 22px;
+    }
+    .hero-sub {
+      font-size: 18px;
+      color: var(--muted);
+      max-width: 560px;
+      margin-bottom: 28px;
+    }
+    .hero-sub strong { color: var(--ink); font-weight: 600; }
+
+    /* 1-Click Install Box */
+    .install-bar {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid var(--rule-strong);
+      background: var(--surface);
+      margin-bottom: 14px;
+      max-width: 600px;
+    }
+    .install-code {
+      flex: 1;
+      padding: 13px 16px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: nowrap;
+      user-select: all;
+    }
+    .install-code .prompt-char { color: var(--crimson); margin-right: 8px; user-select: none; }
+    .copy-btn {
+      border: none;
+      border-left: 1.5px solid var(--rule-strong);
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0 18px;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .copy-btn:hover { background: var(--pine); }
+    .copy-btn.copied { background: var(--pine); }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+    .hero-meta .ok { color: var(--pine); font-weight: 600; }
+
+    /* Swiss Terminal Preview */
+    .terminal {
+      background: #141413;
+      color: #F6F5F0;
+      border: 1.5px solid var(--rule-strong);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      box-shadow: 8px 8px 0 var(--rule);
+    }
+    .term-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid #2C2C2A;
+      color: #9A9890;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .term-dots { display: flex; gap: 6px; }
+    .term-dots i { width: 8px; height: 8px; display: block; background: #3A3A37; }
+    .term-dots i:first-child { background: var(--crimson); }
+    .term-dots i:nth-child(2) { background: #CA8A04; }
+    .term-dots i:nth-child(3) { background: var(--pine); }
+    .term-body {
+      padding: 18px 18px 20px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .t-dim { color: #8A8880; }
+    .t-pine { color: #4ADE80; }
+    .t-red { color: #F87171; }
+    .t-amber { color: #FBBF24; }
+    .t-bold { font-weight: 600; color: #FFFFFF; }
+
+    /* Metrics Strip */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--rule-strong);
+    }
+    .metric {
+      padding: 26px 24px;
+      border-right: 1px solid var(--rule);
+    }
+    .metric:last-child { border-right: none; }
+    .metric-val {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    /* Editorial Sections */
+    section {
+      padding: 72px 0;
+      border-bottom: 1px solid var(--rule-strong);
+    }
+    .sec-head {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 32px;
+      margin-bottom: 44px;
+      align-items: baseline;
+    }
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--crimson);
+      border-top: 2px solid var(--rule-strong);
+      padding-top: 10px;
+    }
+    h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      max-width: 720px;
+    }
+    .sec-lead {
+      margin-top: 14px;
+      font-size: 17px;
+      color: var(--muted);
+      max-width: 660px;
+    }
+
+    /* 01 Problem Grid */
+    .problem-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--rule-strong);
+      border-left: 1px solid var(--rule);
+    }
+    .problem-card {
+      padding: 28px 24px;
+      border-right: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      background: var(--surface);
+    }
+    .problem-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--crimson);
+      margin-bottom: 12px;
+    }
+    .problem-card h3 {
+      font-family: var(--font-display);
+      font-size: 20px;
+      line-height: 1.2;
+      margin-bottom: 10px;
+    }
+    .problem-card p { font-size: 14.5px; color: var(--muted); }
+
+    /* 02 Challenge Fragmentation Matrix */
+    .frag-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .frag-item {
+      background: var(--surface);
+      border: 1px solid var(--rule-strong);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .frag-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .frag-badge {
+      padding: 2px 7px;
+      font-weight: 600;
+      background: var(--surface-alt);
+      color: var(--ink);
+    }
+    .frag-item h3 {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .frag-item p { font-size: 14px; color: var(--muted); }
+    .frag-cmd {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--pine);
+      padding-top: 10px;
+      border-top: 1px dashed var(--rule);
+    }
+
+    /* 03 Solution Split (Agent vs Human) */
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1.5px solid var(--rule-strong);
+      background: var(--surface);
+    }
+    .split-col { padding: 34px 30px; }
+    .split-col:first-child { border-right: 1.5px solid var(--rule-strong); }
+    .split-col.human-col { background: var(--surface-alt); }
+    .role-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      margin-bottom: 16px;
+    }
+    .role-agent { background: var(--ink); color: var(--paper); }
+    .role-human { background: var(--pine); color: #FFFFFF; }
+    .split-col h3 {
+      font-family: var(--font-display);
+      font-size: 24px;
+      margin-bottom: 18px;
+      line-height: 1.15;
+    }
+    .checklist { list-style: none; display: grid; gap: 14px; }
+    .checklist li {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 10px;
+      font-size: 14.5px;
+      color: var(--ink);
+    }
+    .checklist .mark {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--pine);
+    }
+    .checklist .mark-red { color: var(--crimson); }
+    .checklist span strong { font-weight: 600; }
+
+    /* 3-Tier Gate Strip */
+    .tiers {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .tier {
+      border: 1px solid var(--rule-strong);
+      background: var(--surface);
+      padding: 20px;
+    }
+    .tier-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: inline-block;
+      padding: 2px 7px;
+    }
+    .t1 { background: var(--pine-bg); color: var(--pine); }
+    .t2 { background: #FEF3C7; color: var(--ochre); }
+    .t3 { background: var(--crimson-bg); color: var(--crimson); }
+    .tier h4 { font-family: var(--font-display); font-size: 16px; margin-bottom: 6px; }
+    .tier p { font-size: 13.5px; color: var(--muted); }
+
+    /* 04 Get Started Tabs */
+    .tabs {
+      border: 1.5px solid var(--rule-strong);
+      background: var(--surface);
+    }
+    .tab-bar {
+      display: flex;
+      border-bottom: 1.5px solid var(--rule-strong);
+      background: var(--surface-alt);
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none;
+      border-right: 1px solid var(--rule);
+      background: transparent;
+      padding: 14px 22px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .tab-panel { display: none; padding: 28px; }
+    .tab-panel.active { display: block; }
+    .code-block {
+      position: relative;
+      background: #141413;
+      color: #F6F5F0;
+      padding: 20px 110px 20px 20px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .code-block .copy-inline {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: #2A2A28;
+      color: #F6F5F0;
+      border: 1px solid #454542;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    .code-block .copy-inline:hover { background: var(--pine); border-color: var(--pine); }
+    .tab-note {
+      margin-top: 14px;
+      font-size: 14px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tab-note a {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-decoration: underline;
+      color: var(--ink);
+    }
+
+    /* Footer */
+    footer {
+      padding: 36px 0 48px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .foot-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .foot-links { display: flex; gap: 20px; flex-wrap: wrap; }
+    .foot-links a:hover { color: var(--ink); text-decoration: underline; }
+
+    @media (max-width: 900px) {
+      .hero-grid, .sec-head, .split { grid-template-columns: 1fr; }
+      .split-col:first-child { border-right: none; border-bottom: 1.5px solid var(--rule-strong); }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .metric:nth-child(2) { border-right: none; }
+      .metric:nth-child(1), .metric:nth-child(2) { border-bottom: 1px solid var(--rule); }
+      .problem-grid, .frag-grid, .tiers { grid-template-columns: 1fr; }
+      .nav-links .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="wrap nav">
+      <a href="#" class="brand">
+        <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect width="64" height="64" fill="#141413"/>
+          <path d="M32 10L14 48H25L32 34L39 48H50L32 10Z" fill="#F6F5F0"/>
+          <circle cx="48" cy="16" r="5" fill="#B91C1C"/>
+          <rect x="20" y="53" width="24" height="3" fill="#15803D"/>
+        </svg>
+        <span>DISAPPEAR</span>
+        <span class="brand-tag">v2.0 · 0 DEPS</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#problem" class="hide-sm">01 Problem</a>
+        <a href="#challenge" class="hide-sm">02 Challenge</a>
+        <a href="#solution" class="hide-sm">03 Solution</a>
+        <a href="#start" class="nav-cta">Get Started</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <div class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> Privacy CLI for AI Agents · Operated by Humans</div>
+          <h1>Put an invisibility cloak over your digital footprint.</h1>
+          <p class="hero-sub">
+            <strong>Disappear</strong> is a 100% local, zero-dependency CLI engineered for AI agents
+            (Claude Code, Antigravity, Codex, Cursor, Gemini) operating on your behalf —
+            so your agent navigates the breach chaos while <strong>you</strong> approve every mutation.
+          </p>
+
+          <div class="install-bar">
+            <div class="install-code" id="hero-cmd"><span class="prompt-char">$</span>curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash</div>
+            <button class="copy-btn" data-copy="curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash">Copy</button>
+          </div>
+
+          <div class="hero-meta">
+            <span><span class="ok">●</span> 100% Local (No Cloud DB)</span>
+            <span><span class="ok">●</span> Node 20+ · 0 Dependencies</span>
+            <span><span class="ok">●</span> MIT Open Source</span>
+            <span><a href="https://github.com/agavish/disappear" target="_blank" rel="noopener" style="text-decoration:underline;color:var(--ink);">GitHub ↗</a></span>
+          </div>
+        </div>
+
+        <div class="terminal" aria-label="Disappear CLI terminal preview">
+          <div class="term-head">
+            <div class="term-dots"><i></i><i></i><i></i></div>
+            <span>disappear · swiss edition · 73ms</span>
+          </div>
+          <div class="term-body"><span class="t-dim">┌</span> <span class="t-bold">DISAPPEAR</span> <span class="t-dim">· v2.0 · AGENT PRIVACY CLI</span>
+<span class="t-dim">─────────────────────────────────────────────</span>
+     <span class="t-bold">▄▄▄▄▄</span>    <span class="t-red">●</span>   <span class="t-bold">Privacy cloak for AI agents</span>
+   <span class="t-bold">▄█▀   ▀█▄</span>      <span class="t-dim">operating on behalf of humans.</span>
+   <span class="t-bold">██     ██</span>
+  <span class="t-bold">▄█▀     ▀█▄</span>     <span class="t-pine">● 100% Local · 0 Deps · Gated</span>
+ <span class="t-bold">████  ███  ████</span>
+    <span class="t-pine">━━━━━━━━━━━</span>
+<span class="t-dim">─────────────────────────────────────────────</span>
+
+<span class="t-dim">$</span> disappear triage-csv passwords.csv --json
+<span class="t-pine">✔</span> 134 leaked logins collapsed → <span class="t-bold">8 Crown Jewels</span>
+<span class="t-pine">✔</span> Cuts <span class="t-bold">84%</span> of account-takeover blast radius
+<span class="t-pine">✔</span> Raw passwords leaked to stdout/LLM: <span class="t-bold">0</span>
+
+<span class="t-dim">$</span> disappear act --plan plan.json
+<span class="t-amber">[TIER 3 · IRREVERSIBLE]</span> Revoke OAuth: OldApp
+Type exact target name to confirm: <span class="t-bold">_</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- METRICS STRIP -->
+    <div class="wrap">
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-val">0</div>
+          <div class="metric-label">External npm dependencies</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">73ms</div>
+          <div class="metric-label">Cold-start agent latency</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">80%+</div>
+          <div class="metric-label">Risk cut via top ~8 actions</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">Exit 2</div>
+          <div class="metric-label">Non-TTY mutation refusal</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 01 PROBLEM -->
+    <section id="problem">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-num">01 / The Problem</div>
+          <div>
+            <h2>Breaches aren’t rare events anymore. They’re background radiation.</h2>
+            <p class="sec-lead">
+              Every old signup, forgotten SaaS trial, and data broker silently compounds your exposure.
+              Protecting your online presence shouldn’t require a weekend of clicking dead links.
+            </p>
+          </div>
+        </div>
+
+        <div class="problem-grid">
+          <div class="problem-card">
+            <div class="problem-kicker">Alert Fatigue</div>
+            <h3>134 password warnings, zero prioritization</h3>
+            <p>
+              Password managers dump flat lists of every compromised login from 2014 alongside your primary email and bank.
+              When everything is red, nothing gets fixed.
+            </p>
+          </div>
+          <div class="problem-card">
+            <div class="problem-kicker">The Cloud Paradox</div>
+            <h3>"Data removal" SaaS wants your whole identity</h3>
+            <p>
+              Most commercial privacy tools ask you to upload your SSN, home address, and inbox credentials to yet another
+              centralized database — creating breach #135.
+            </p>
+          </div>
+          <div class="problem-card">
+            <div class="problem-kicker">Silent Decay</div>
+            <h3>Forgotten OAuth apps &amp; bouncing emails</h3>
+            <p>
+              Third-party apps keep Gmail read access for years, while blind GDPR templates bounce off nonexistent
+              <code>privacy@</code> addresses.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 CHALLENGE -->
+    <section id="challenge">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-num">02 / The Challenge</div>
+          <div>
+            <h2>Your data is fragmented across six disconnected surfaces.</h2>
+            <p class="sec-lead">
+              No single dashboard sees your whole footprint. Your risk lives across local files, cloud accounts,
+              breach dumps, data brokers, and forgotten browser permissions.
+            </p>
+          </div>
+        </div>
+
+        <div class="frag-grid">
+          <div class="frag-item">
+            <div>
+              <div class="frag-top"><span>Surface 01</span><span class="frag-badge">Local CSV</span></div>
+              <h3>Reused &amp; Leaked Passwords</h3>
+              <p>Dozens of accounts sharing old passwords — where one minor leak unlocks your Crown Jewels.</p>
+            </div>
+            <div class="frag-cmd">$ disappear triage-csv export.csv --json</div>
+          </div>
+
+          <div class="frag-item">
+            <div>
+              <div class="frag-top"><span>Surface 02</span><span class="frag-badge">OAuth &amp; Mail</span></div>
+              <h3>Zombie OAuth Grants</h3>
+              <p>Old apps holding persistent Google sign-in and inbox permissions you forgot you granted.</p>
+            </div>
+            <div class="frag-cmd">$ disappear plan --oauth "AppA,AppB"</div>
+          </div>
+
+          <div class="frag-item">
+            <div>
+              <div class="frag-top"><span>Surface 03</span><span class="frag-badge">Public Leaks</span></div>
+              <h3>Historical Breaches</h3>
+              <p>Real company breaches tangled together with uncontactable combo-lists and stealer logs.</p>
+            </div>
+            <div class="frag-cmd">$ disappear scan you@domain.com --json</div>
+          </div>
+
+          <div class="frag-item">
+            <div>
+              <div class="frag-top"><span>Surface 04</span><span class="frag-badge">Open Web</span></div>
+              <h3>Data Brokers &amp; Search Results</h3>
+              <p>Home addresses, phone numbers, and mentions indexed across people-search sites and Google.</p>
+            </div>
+            <div class="frag-cmd">$ disappear mentions --name "Your Name"</div>
+          </div>
+
+          <div class="frag-item">
+            <div>
+              <div class="frag-top"><span>Surface 05</span><span class="frag-badge">Workstation</span></div>
+              <h3>Local SSH, Disk &amp; Git Secrets</h3>
+              <p>Unencrypted disks, loose <code>~/.ssh</code> permissions, and accidentally tracked <code>.env</code> files.</p>
+            </div>
+            <div class="frag-cmd">$ disappear audit --json</div>
+          </div>
+
+          <div class="frag-item">
+            <div>
+              <div class="frag-top"><span>Surface 06</span><span class="frag-badge">Dev Stack</span></div>
+              <h3>GitHub &amp; Cloud Tokens</h3>
+              <p>Connected developer CLIs (<code>gh</code>, <code>gcloud</code>, <code>wrangler</code>, <code>stripe</code>) with stale keys or missing 2FA.</p>
+            </div>
+            <div class="frag-cmd">$ disappear doctor --live --json</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 SOLUTION -->
+    <section id="solution">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-num">03 / The Solution</div>
+          <div>
+            <h2>Your agent navigates the chaos. You hold the keys.</h2>
+            <p class="sec-lead">
+              Disappear gives any AI agent a deterministic, local-only privacy toolkit with structured
+              <code>--json</code> contracts — and enforces hard human approval before anything changes.
+            </p>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="split-col">
+            <span class="role-pill role-agent">What Your AI Agent Does</span>
+            <h3>Fast, grounded intelligence — zero hallucination</h3>
+            <ul class="checklist">
+              <li><span class="mark">01</span><span><strong>Self-discovers in 62ms:</strong> Runs <code>disappear help --json</code> and <code>doctor --json</code> to see what’s ready on your machine.</span></li>
+              <li><span class="mark">02</span><span><strong>Minimum-Cut Risk Graph:</strong> Hashes your password CSV locally via SHA-256 and identifies the ~8 Crown Jewel actions that cut 80%+ takeover risk.</span></li>
+              <li><span class="mark">03</span><span><strong>Zero-bounce Playbooks:</strong> Uses curated, verified deletion URLs and privacy emails (never guesses <code>privacy@domain</code>).</span></li>
+              <li><span class="mark">04</span><span><strong>Stages <code>plan.json</code>:</strong> Compiles every GDPR/CCPA draft, Passkey upgrade, and OAuth revocation with <code>approved: false</code>.</span></li>
+            </ul>
+          </div>
+
+          <div class="split-col human-col">
+            <span class="role-pill role-human">What You (The Human) Control</span>
+            <h3>Hard-gated execution — zero accidental clicks</h3>
+            <ul class="checklist">
+              <li><span class="mark">✔</span><span><strong>Zero secrets in chat:</strong> Raw passwords, SSH keys, and OAuth tokens never enter your LLM prompt or stdout.</span></li>
+              <li><span class="mark">✔</span><span><strong>Every step is optional:</strong> Skip Gmail, skip any CLI, or press Enter to skip any site — zero-auth fallbacks ensure you never get stuck.</span></li>
+              <li><span class="mark">✔</span><span><strong>Local browser handoff:</strong> Opens the exact verified settings URL in your own browser so you sign in with Touch ID / Passkeys.</span></li>
+              <li><span class="mark mark-red">✖</span><span><strong>Non-TTY hard refusal:</strong> If an agent tries to run <code>disappear act</code> without a live human terminal, Disappear exits with code <code>2</code>.</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="tiers">
+          <div class="tier">
+            <span class="tier-tag t1">Tier 1 · Read-Only</span>
+            <h4>Runs immediately</h4>
+            <p>Local hygiene checks, breach lookups, CSV hashing, and Playbook queries execute with zero nagging.</p>
+          </div>
+          <div class="tier">
+            <span class="tier-tag t2">Tier 2 · Reversible</span>
+            <h4>Explicit <code>y</code> required</h4>
+            <p>Opening drafts or staging changes shows exact impact first. Pressing Enter defaults to Skip.</p>
+          </div>
+          <div class="tier">
+            <span class="tier-tag t3">Tier 3 · Irreversible</span>
+            <h4>Type exact target name</h4>
+            <p>Account deletions and OAuth revocations require typing the exact app or domain name — immune to confirmation fatigue.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 GET STARTED -->
+    <section id="start">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-num">04 / Get Started</div>
+          <div>
+            <h2>Install in 1 second. Hand it to your agent.</h2>
+            <p class="sec-lead">
+              Pure Node.js 20+ ESM with zero external dependencies. Works behind corporate npm restrictions and installs straight into <code>~/.disappear</code>.
+            </p>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" data-tab="install">1. 1-Click Install</button>
+            <button class="tab-btn" data-tab="prompt">2. Paste Into Your AI Agent</button>
+            <button class="tab-btn" data-tab="agent">3. Agent Discovery (llms.txt / SKILL.md)</button>
+          </div>
+
+          <div class="tab-panel active" id="tab-install">
+            <div class="code-block" id="code-install">curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash
+disappear doctor
+disappear audit<button class="copy-inline" data-copy="curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash">Copy</button></div>
+            <div class="tab-note">
+              <span>Installs in &lt;1s with 0 npm packages. Requires Node.js 20+.</span>
+              <a href="https://github.com/agavish/disappear/blob/main/install.sh" target="_blank" rel="noopener">Inspect install.sh ↗</a>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="tab-prompt">
+            <div class="code-block" id="code-prompt">Help me minimize my digital footprint and breach exposure using https://disappear.gavish.ai (repo: https://github.com/agavish/disappear).
+Read SKILL.md and run `disappear doctor --json` and `disappear audit --json` to ground every recommendation in my real local data.
+Guide me ONE step at a time, never ask me to paste raw passwords or keys, and stage every mutation into `plan.json` via `disappear plan` so I explicitly approve each change in `disappear act --plan plan.json`.<button class="copy-inline" data-copy="Help me minimize my digital footprint and breach exposure using https://disappear.gavish.ai (repo: https://github.com/agavish/disappear).
+Read SKILL.md and run `disappear doctor --json` and `disappear audit --json` to ground every recommendation in my real local data.
+Guide me ONE step at a time, never ask me to paste raw passwords or keys, and stage every mutation into `plan.json` via `disappear plan` so I explicitly approve each change in `disappear act --plan plan.json`.">Copy</button></div>
+            <div class="tab-note">
+              <span>Works with Antigravity, Claude Code, Codex CLI, Cursor, and Gemini CLI.</span>
+              <a href="https://github.com/agavish/disappear/blob/main/PROMPT.md" target="_blank" rel="noopener">Full 8-Phase Master Prompt ↗</a>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="tab-agent">
+            <div class="code-block" id="code-agent"># Machine-readable endpoints for AI agents
+curl -fsSL https://disappear.gavish.ai/llms.txt
+curl -fsSL https://disappear.gavish.ai/SKILL.md
+
+# Runtime JSON capability manifest (62ms)
+disappear help --json<button class="copy-inline" data-copy="disappear help --json">Copy</button></div>
+            <div class="tab-note">
+              <span>Direct agent discovery via <code>/llms.txt</code>, <code>/SKILL.md</code>, and <code>--json</code> on every command.</span>
+              <span>
+                <a href="/llms.txt">/llms.txt</a> · <a href="/SKILL.md">/SKILL.md</a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-row">
+      <div>DISAPPEAR v2.0 · MIT LICENSE · 100% LOCAL · ZERO TELEMETRY</div>
+      <div class="foot-links">
+        <a href="https://github.com/agavish/disappear" target="_blank" rel="noopener">GitHub</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/SKILL.md">SKILL.md</a>
+        <a href="https://github.com/agavish/disappear/blob/main/GUIDE.md" target="_blank" rel="noopener">Digital Safety 101 Guide</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Copy buttons
+    document.querySelectorAll('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const text = btn.getAttribute('data-copy');
+        try {
+          await navigator.clipboard.writeText(text);
+          const orig = btn.textContent;
+          btn.textContent = 'Copied ✓';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove('copied');
+          }, 1800);
+        } catch {
+          btn.textContent = 'Select & Copy';
+        }
+      });
+    });
+
+    // Get Started Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + target)?.classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Disappear (v2.0 · Privacy CLI Built for AI Agents, Operated by Humans)
+
+> A 100% local, zero-dependency privacy CLI designed for AI agents operating on behalf of users, with strict 3-tier human approval on every mutation.
+
+## Quick Start
+- Install (<1s, zero npm dependencies): `curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash`
+- Capability Manifest (JSON): `disappear help --json`
+- Verify: `npm run verify`
+- Commands (`--json` on every command):
+  - `disappear help --json`
+  - `disappear doctor [--live] --json`
+  - `disappear audit [--live] --json`
+  - `disappear scan <email> --json`
+  - `disappear triage-csv <passwords.csv> --json`
+  - `disappear plan [--csv <file>] [--oauth "A,B"] [--out plan.json] --json`
+  - `disappear act --plan <plan.json> [--playwright] [--dry-run]`
+  - `disappear autopilot (--csv <file> | --domains <a,b>) [--dry-run] --json`
+  - `disappear playbooks [domain] --json`
+  - `disappear mentions --name "<name>" [--urls "<u1,u2>"] [--verify] --json`
+  - `disappear brokers --json`
+  - `disappear draft --service "<name>" --email "<email>" --json`
+  - `disappear audit-csv <passwords.csv> [--offline] --json`
+  - `disappear prompt [--track master|roles]`
+
+## Hard Rules
+- Zero remote storage, zero raw password leaks, zero guessed `privacy@` emails.
+- Every mutation requires explicit 3-tier human confirmation via `disappear act` (non-TTY hard-refuses with exit code 2).
+- See `PROMPT.md`, `GUIDE.md`, and `AGENTS.md`.
