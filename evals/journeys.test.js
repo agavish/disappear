@@ -473,4 +473,43 @@ test('CUJ 10 — Interactive Step-by-Step Swiss CLI Wizard: completes 5 steps wi
   assert.equal(res.aborted, false);
 });
 
+test('CUJ 11 — Guided Onboarding (`disappear onboard`): multi-select sources -> findings -> select removals & method -> stages plan', async () => {
+  const { runOnboard } = await import('../cli/onboard.js');
+  const { PassThrough } = await import('node:stream');
+
+  // 1. Non-TTY `disappear onboard` hard-refuses with exit code 2
+  let refused = false;
+  try {
+    execFileSync(process.execPath, [CLI, 'onboard', '--json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    refused = true;
+    assert.equal(err.status, 2);
+    assert.equal(JSON.parse(err.stderr).error, 'confirmation_required');
+  }
+  assert.equal(refused, true);
+
+  // 2. Full interactive onboarding: toggle #4 (google) + #6 (mentions) on, skip email, enter Trimbox OAuth, enter name, keep all removals, pick #2 (gdpr_drafts)
+  const inp = new PassThrough();
+  const outStream = new PassThrough();
+  const obPromise = runOnboard({ offline: true, isInteractiveTty: true, input: inp, output: outStream, useLinePrompts: true });
+  setTimeout(() => inp.write('4,6\n'), 15);        // Multi-select: default (1,2) + toggle 4 (google) & 6 (mentions)
+  setTimeout(() => inp.write('\n'), 40);           // Breaches: skip email
+  setTimeout(() => inp.write('Trimbox\n'), 70);    // Google: revoke Trimbox
+  setTimeout(() => inp.write('Jane Doe\n'), 100);  // Mentions: name
+  setTimeout(() => inp.write('\n'), 130);          // Multi-select removals: confirm defaults (all)
+  setTimeout(() => inp.write('2\n'), 160);         // Single-select method: 2 = gdpr_drafts
+  const res = await obPromise;
+  inp.end();
+
+  assert.deepEqual(res.selectedSources, ['local', 'breaches', 'google', 'mentions']);
+  assert.ok(res.findingsCount >= 3);
+  assert.equal(res.selectedRemovals, res.findingsCount);
+  assert.equal(res.removalMethod, 'gdpr_drafts');
+  assert.ok(fs.existsSync(res.planPath));
+  const savedPlan = JSON.parse(fs.readFileSync(res.planPath, 'utf8'));
+  assert.equal(savedPlan.autoExecute, false);
+  assert.ok(savedPlan.actions.every((a) => a.approved === false));
+});
+
+
 
