@@ -35,9 +35,20 @@ description: 100% local, zero-dependency privacy CLI built for AI agents, operat
    - Verified Site Playbooks: `disappear playbooks [domain] --json`
    - Web mentions & Google De-Index: `disappear mentions --name "<Full Name>" --json`
    - GDPR/CCPA letter draft: `disappear draft --service "<Name>" --email "<email>" --json`
-4. **Stage a grounded Action Plan for the human:**
+4. **Stage a grounded Action Plan & compile the 2-Phase Agentic HITL Runbook:**
    ```bash
-   disappear plan --csv <passwords.csv> --oauth "AppA,AppB" --out plan.json --json
+   disappear plan --csv <passwords.csv> --oauth "AppA,AppB" --out ~/.disappear/plan.json --json
+   disappear runbook --plan ~/.disappear/plan.json --email "<user_email>" --name "<Full Name>" --json
    ```
-5. **Hand off execution to the human operator:**
-   Ask the user to run `disappear act --plan plan.json` in their terminal so they explicitly approve Tier 2 (`y`) and Tier 3 irreversible actions (exact target name confirmation).
+5. **Run the 2-Phase Hands-Free HITL Loop (when you have browser or Gmail tools):**
+   - **Phase A — Hands-Free Prep (Zero Mutations):**
+     1. Pull the next action: `disappear next --json`
+     2. Follow `next.prepSteps` in the user's **existing signed-in browser** (never launch a blank browser if the user is already signed in) or create reversible **Gmail Drafts** using `next.emailDraft`.
+     3. **STOP BEFORE SUBMIT / SEND / REVOKE** (`stopBeforeSubmit: true`). Mark progress: `disappear mark <id> awaiting_approval --json`.
+     4. If you hit a CAPTCHA, 2FA, or Passkey wall, never bypass it — mark `blocked_captcha` or `blocked_auth` and notify the human.
+   - **Phase B — Single HITL Approval Gate:**
+     1. Present a concise summary table of all `awaiting_approval` items (target, exact action, URL/email, irreversible badge).
+     2. Ask the human **once** to approve (`Approve all`, specific numbers, or skip).
+     3. Only after explicit approval, execute `postApprovalSteps` (click Submit / Send / Confirm) and record `disappear mark <id> submitted --json` (auto-tracks the 30/45-day statutory GDPR/CCPA deadline) or `done`.
+   - **No browser tool?** Hand off execution directly to the human in their terminal: `disappear act --plan ~/.disappear/plan.json`.
+

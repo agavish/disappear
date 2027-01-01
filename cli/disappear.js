@@ -67,6 +67,9 @@ const MANIFEST = [
   { command: 'scan', tier: 'read', args: '<email> [--json]', summary: 'Live breach scan (deduped, combo-lists excluded, zero guessed emails)' },
   { command: 'triage-csv', tier: 'read', args: '<file.csv> [--json]', summary: 'Minimum-Cut Risk Graph: top ~8 actions cutting 80%+ takeover risk' },
   { command: 'plan', tier: 'read', args: '[--csv f] [--oauth "A,B"] [--out f]', summary: 'Build grounded Action Plan JSON (all mutations approved=false)' },
+  { command: 'runbook', tier: 'read', args: '[--plan f] [--email e] [--name "N"] [--state f] [--json]', summary: 'Compile 2-phase agentic HITL browser/email runbook & sync state.json' },
+  { command: 'next', tier: 'read', args: '[--state f] [--json]', summary: 'Pop next pending/prefilled runbook action for an autonomous agent loop' },
+  { command: 'mark', tier: 'state', args: '<id> <status> [--note "..."] [--state f] [--json]', summary: 'Record action progress (prefilled/awaiting_approval/submitted/blocked_captcha/done)' },
   { command: 'act', tier: 'human_gated', args: '--plan <plan.json> [--playwright] [--dry-run]', summary: '3-tier human approval gate (Tier 3 requires exact target name; non-TTY exits 2)' },
   { command: 'autopilot', tier: 'human_gated', args: '--domains <a,b> [--dry-run]', summary: 'Human-in-the-loop local browser queue (autoSubmit=false; non-TTY exits 2)' },
   { command: 'playbooks', tier: 'read', args: '[domain] [--json]', summary: 'Query verified Site Playbooks (Passkeys, Deletion, Privacy Email)' },
@@ -363,12 +366,66 @@ async function cmdOnboard() {
   await runOnboard({ offline: offlineMode });
 }
 
+async function cmdRunbook() {
+  const { compileRunbook, syncRunbookToState, defaultStatePath } = await import('../backend/runbook.js');
+  const planPath = flag('plan') || path.join(os.homedir(), '.disappear', 'plan.json');
+  const statePath = flag('state') || defaultStatePath();
+  const email = flag('email').trim().toLowerCase();
+  const fullName = flag('name').trim();
+  const framework = flag('framework', 'combined').toLowerCase();
+  if (email && !EMAIL_RE.test(email)) die('Invalid --email address.', 1, 'invalid_email');
+  if (!['combined', 'gdpr', 'ccpa'].includes(framework)) die(`Invalid --framework "${framework}". Use combined, gdpr, or ccpa.`);
+  const planObj = readJsonSafe(planPath, 'plan file');
+  const runbook = compileRunbook(planObj, { email, fullName, framework });
+  const synced = syncRunbookToState(runbook, statePath);
+  await out({ ...runbook, statePath: synced.statePath, summary: synced.summary }, async (r) => {
+    const { renderCloakBanner, renderCard, badge, style } = await import('./tui.js');
+    console.log(renderCloakBanner({ subtitle: '2-PHASE AGENTIC HITL RUNBOOK (PREP HANDS-FREE · APPROVE TO SUBMIT)' }) + renderCard(`Compiled Runbook · ${r.totalSteps} Steps (state: ${r.statePath})`, r.steps.map((s) => `${style.bold(`#${s.rank}`)} ${badge('info', s.recipeType)}  ${style.bold(s.target)} ${style.dim(`(${s.id})`)}`)));
+  });
+}
+
+async function cmdNext() {
+  const { getNextAction, defaultStatePath } = await import('../backend/runbook.js');
+  const statePath = flag('state') || defaultStatePath();
+  let res;
+  try { res = getNextAction(statePath); } catch (err) { die(err.message, 1, 'state_error'); }
+  await out(res, async (r) => {
+    const { renderCard, badge, style } = await import('./tui.js');
+    if (r.done || !r.next) {
+      console.log(renderCard('Agent Loop · Queue Complete', [`All ${r.summary.total} items processed (submitted=${r.summary.submitted}, done=${r.summary.done}, skipped=${r.summary.skipped}, blocked=${r.summary.blocked}).`]));
+      return;
+    }
+    const n = r.next;
+    console.log(renderCard(`Next Action [${n.status.toUpperCase()}] · ${n.target} (${n.id})`, [
+      `${badge('info', n.recipeType)}  ${n.irreversible ? badge('irreversible', 'Tier 3') : badge('warn', 'Tier 2')}  ${style.dim(`remaining: ${r.remaining}`)}`,
+      ...(n.url ? [`URL: ${n.url}`] : []),
+      ...(n.privacyEmail ? [`Verified Email: ${n.privacyEmail}`] : []),
+      '',
+      style.bold('Phase A · Hands-Free Prep:'),
+      ...n.prepSteps.map((s) => `  • ${s}`),
+      '',
+      style.bold('Phase B · Human Approval Gate:'),
+      `  ${n.approvalPrompt}`,
+    ]));
+  });
+}
+
+async function cmdMark() {
+  const { markActionStatus, defaultStatePath } = await import('../backend/runbook.js');
+  const id = positional(1), status = positional(2), note = flag('note'), statePath = flag('state') || defaultStatePath();
+  if (!id || !status) die('Usage: disappear mark <id> <pending|prefilled|awaiting_approval|submitted|blocked_captcha|blocked_auth|skipped|done> [--note "..."] [--state <state.json>] [--json]');
+  let res;
+  try { res = markActionStatus(statePath, id, status, { note }); } catch (err) { die(err.message, 1, 'state_error'); }
+  await out(res, (r) => console.log(`Marked ${r.updated.id} → ${r.updated.status}${r.updated.followUpBy ? ` (statutory follow-up by ${r.updated.followUpBy})` : ''}`));
+}
+
 const ROUTES = {
   onboard: cmdOnboard,
   start: cmdOnboard,
   doctor: cmdDoctor, workspace: cmdWorkspace, audit: cmdAudit, scan: cmdScan,
-  'triage-csv': cmdTriageCsv, 'audit-csv': cmdAuditCsv, plan: cmdPlan, act: cmdAct,
-  autopilot: cmdAutopilot, playbooks: cmdPlaybooks, mentions: cmdMentions,
+  'triage-csv': cmdTriageCsv, 'audit-csv': cmdAuditCsv, plan: cmdPlan,
+  runbook: cmdRunbook, next: cmdNext, mark: cmdMark,
+  act: cmdAct, autopilot: cmdAutopilot, playbooks: cmdPlaybooks, mentions: cmdMentions,
   brokers: cmdBrokers, draft: cmdDraft, prompt: cmdPrompt,
   help: () => cmdHelp(), '-h': () => cmdHelp(), '--help': () => cmdHelp(),
   '-v': cmdVersion, '--version': cmdVersion, version: cmdVersion,

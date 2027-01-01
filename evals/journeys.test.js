@@ -511,5 +511,62 @@ test('CUJ 11 — Guided Onboarding (`disappear onboard`): multi-select sources -
   assert.ok(savedPlan.actions.every((a) => a.approved === false));
 });
 
+test('CUJ 12 — 2-Phase Agentic HITL Runbook & Stateful Loop (`runbook` -> `next` -> `mark`) + Symlink Refusal', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'disappear-runbook-'));
+  const planFile = path.join(tmpDir, 'plan.json');
+  const stateFile = path.join(tmpDir, 'state.json');
+  try {
+    fs.writeFileSync(planFile, JSON.stringify({
+      actions: [
+        { id: 'breach_bonobos', category: 'delete_account', target: 'Bonobos', exactAction: 'Delete Bonobos account', irreversible: true },
+        { id: 'broker_whitepages', category: 'delete_account', target: 'Whitepages', exactAction: 'Suppress Whitepages profile', irreversible: true },
+        { id: 'oauth_trimbox', category: 'revoke_oauth', target: 'Trimbox', exactAction: 'Revoke Trimbox OAuth', url: 'https://myaccount.google.com/connections?filters=3,4', irreversible: true },
+      ],
+    }, null, 2), 'utf8');
+
+    const rb = JSON.parse(runCli(['runbook', '--plan', planFile, '--email', 'jane@example.com', '--name', 'Jane Doe', '--state', stateFile, '--json']));
+    assert.equal(rb.mode, 'two_phase_agentic_hitl');
+    assert.equal(rb.totalSteps, 3);
+    assert.equal(rb.steps[0].recipeType, 'onetrust_dsar');
+    assert.match(rb.steps[0].url, /^https:\/\/privacyportal\.onetrust\.com\/webform\//);
+    assert.equal(rb.steps[0].stopBeforeSubmit, true);
+    assert.equal(rb.steps[0].requiresHumanApproval, true);
+    assert.equal(rb.steps[1].recipeType, 'gmail_draft_and_send');
+    assert.equal(rb.steps[1].emailDraft?.to, 'privacy@whitepages.com');
+    assert.equal(rb.steps[2].recipeType, 'google_oauth_revoke');
+
+    // Stateful loop: next -> mark awaiting_approval -> mark submitted (30-day followUpBy) -> next advances
+    const n1 = JSON.parse(runCli(['next', '--state', stateFile, '--json']));
+    assert.equal(n1.done, false);
+    assert.equal(n1.next.id, 'breach_bonobos');
+
+    const m1 = JSON.parse(runCli(['mark', 'breach_bonobos', 'awaiting_approval', '--note', 'Form prefilled', '--state', stateFile, '--json']));
+    assert.equal(m1.updated.status, 'awaiting_approval');
+    assert.equal(m1.summary.awaitingApproval, 1);
+
+    const m2 = JSON.parse(runCli(['mark', 'breach_bonobos', 'submitted', '--state', stateFile, '--json']));
+    assert.equal(m2.updated.status, 'submitted');
+    assert.match(m2.updated.followUpBy, /^\d{4}-\d{2}-\d{2}$/);
+
+    const n2 = JSON.parse(runCli(['next', '--state', stateFile, '--json']));
+    assert.equal(n2.next.id, 'broker_whitepages');
+
+    // Security: symlink state file must be refused
+    const symState = path.join(tmpDir, 'sym-state.json');
+    fs.symlinkSync(stateFile, symState);
+    let symBlocked = false;
+    try {
+      execFileSync(process.execPath, [CLI, 'next', '--state', symState, '--json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (err) {
+      symBlocked = true;
+      assert.equal(err.status, 1);
+      assert.ok(String(err.stderr || '').includes('symlink'));
+    }
+    assert.equal(symBlocked, true, 'Must refuse reading symlink state.json');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
 
