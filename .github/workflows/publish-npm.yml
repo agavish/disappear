@@ -39,13 +39,14 @@ jobs:
           node-version: '24'
       - name: Verify all 18 test suites before release
         run: npm run verify
-      - name: Auto-bump patch version if already published on npm
+      - name: Auto-bump patch version if already tagged or published on npm
         id: ver
         run: |
           LOCAL_VER=$(node -p "require('./package.json').version")
           NPM_VER=$(npm view disappear-cli version 2>/dev/null || echo "0.0.0")
-          echo "Local: $LOCAL_VER | npm: $NPM_VER"
-          if [ "$LOCAL_VER" = "$NPM_VER" ]; then
+          TAG_EXISTS=$(git tag --list "v${LOCAL_VER}")
+          echo "Local: $LOCAL_VER | npm: $NPM_VER | tag: ${TAG_EXISTS:-none}"
+          if [ "$LOCAL_VER" = "$NPM_VER" ] || [ -n "$TAG_EXISTS" ]; then
             NEW_VER=$(npm version patch --no-git-tag-version | tr -d 'v')
             echo "Auto-bumped to $NEW_VER"
             git config user.name "github-actions[bot]"
