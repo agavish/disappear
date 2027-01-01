@@ -122,13 +122,23 @@ export async function runOnboard({
       }
 
       if (selectedSources.includes('passwords')) {
-        console.log(renderCard('ONBOARD · Password Manager CSV Triage (100% Local)', [
-          'Export CSV from Chrome / 1Password / Apple Passwords (hashed in-memory; 0 raw passwords leave your machine).',
+        console.log(renderCard('ONBOARD · Password Manager CSV Triage (100% Local · 0 Leaks)', [
+          'Hashed in-memory only — zero raw passwords ever leave your machine or enter LLM context.',
+          '',
+          `${style.bold('How to export your passwords CSV (takes ~15 sec):')}`,
+          `  ${style.bold('Chrome:')}          Open chrome://password-manager/settings → Export passwords → Download file`,
+          `  ${style.bold('Apple Passwords:')} Open Passwords app (Mac) → File → Export All Passwords to File…`,
+          `  ${style.bold('1Password:')}       Open 1Password desktop → File → Export → All Items → CSV`,
+          `  ${style.bold('Bitwarden:')}       Settings / Tools → Export Vault → Format: .csv`,
+          `  ${style.bold('Firefox:')}         Open about:logins → ⋯ menu (top-right) → Export Logins…`,
+          '',
+          `${style.dim('Tip:')} Drag & drop the exported .csv straight into this terminal window (delete the CSV after!).`,
         ]));
         const csvIn = await ask(rl, '  Path to passwords.csv (or [Enter] to skip): ');
         if (csvIn === null) { summary.aborted = true; return summary; }
         if (csvIn) {
-          const resolved = path.resolve(csvIn.replace(/^~/, os.homedir()));
+          const cleaned = csvIn.replace(/^['"]|['"]$/g, '').replace(/\\ /g, ' ');
+          const resolved = path.resolve(cleaned.replace(/^~/, os.homedir()));
           if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
             const { buildRiskGraph } = await import('../backend/riskGraph.js');
             const rg = buildRiskGraph({ csvText: fs.readFileSync(resolved, 'utf8') });
@@ -136,6 +146,8 @@ export async function runOnboard({
             for (const i of rg.minimumCutQueue.slice(0, 8)) {
               candidates.push({ id: `pw_${i.rank}_${i.domain || i.name}`, category: i.action, target: i.name, exactAction: `${i.action.replace(/_/g, ' ')} on ${i.domain || i.name} (cum. risk cut ${i.cumulativeRiskReducedPct}%)`, url: i.targetUrl || '', privacyEmail: i.verifiedPrivacyEmail || '', irreversible: i.action === 'delete_account', source: 'passwords' });
             }
+            console.log(`  ${badge('pass', 'triaged')}  ${rg.summary.headline}`);
+            console.log(`  ${style.ochre('Reminder:')} Delete ${resolved} (and empty Trash) once you finish!\n`);
           } else {
             findingLines.push(`${badge('warn', 'skipped')}  CSV not found: ${resolved}`);
           }
