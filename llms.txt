@@ -3,12 +3,15 @@
 > A 100% local, zero-dependency privacy CLI designed for AI agents operating on behalf of users, with strict 3-tier human approval on every mutation.
 
 ## Quick Start
-- Install (<1s, zero npm dependencies): `curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash`
+- Zero-install (npm): `npx -y disappear-cli doctor --json`
+- Global install (npm): `npm install -g disappear-cli`
+- 1-line local install (<1s, 0 deps): `curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash`
 - Capability Manifest (JSON): `disappear help --json`
 - Verify: `npm run verify`
 - Commands (`--json` on every command):
   - `disappear help --json`
   - `disappear doctor [--live] --json`
+  - `disappear workspace [--live] --json`
   - `disappear audit [--live] --json`
   - `disappear scan <email> --json`
   - `disappear triage-csv <passwords.csv> --json`

@@ -4,10 +4,11 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-141413?style=flat-square" alt="MIT License" /></a>
+  <a href="https://www.npmjs.com/package/disappear-cli"><img src="https://img.shields.io/badge/npm-disappear--cli-141413?style=flat-square" alt="npm disappear-cli" /></a>
   <img src="https://img.shields.io/badge/built%20for-AI%20agents%20%C2%B7%20human%20operated-141413?style=flat-square" alt="Built for AI Agents, Operated by Humans" />
   <img src="https://img.shields.io/badge/dependencies-0%20(pure%20Node%2020%2B)-15803D?style=flat-square" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/mutations-3--tier%20human%20approval-B91C1C?style=flat-square" alt="3-Tier Human Approval" />
-  <img src="https://img.shields.io/badge/evals-7%2F7%20suites%20passing-15803D?style=flat-square" alt="Evals Passing" />
+  <img src="https://img.shields.io/badge/evals-14%2F14%20suites%20passing-15803D?style=flat-square" alt="14/14 Evals Passing" />
 </p>
 
 <h3 align="center">
@@ -15,7 +16,7 @@
 </h3>
 
 <p align="center">
-  Throw an invisibility cloak over your digital footprint — 100% local, zero external dependencies, deterministic <code>--json</code> contracts for your agent (Antigravity, Claude Code, Codex, Cursor, Gemini), and strict human-in-the-loop approval for every mutation.
+  Throw an invisibility cloak over your digital footprint — 100% local, zero external dependencies, deterministic <code>--json</code> contracts for your agent (Antigravity, Claude Code, Codex, Cursor, Gemini), and strict human-in-the-loop approval for every mutation. · <a href="https://disappear.gavish.ai"><strong>disappear.gavish.ai</strong></a>
 </p>
 
 ---
@@ -26,26 +27,28 @@ Most privacy tools either dump 134 raw password alerts on a human or ask you to 
 
 | What your **AI Agent** does | What **You (the Human)** control |
 | :--- | :--- |
-| Calls fast, zero-dependency `--json` commands (`disappear help --json`, `doctor`, `audit`, `scan`, `triage-csv`) | Never paste raw passwords, API keys, or private SSH keys into chat |
+| Calls fast, zero-dependency `--json` commands (`disappear help --json`, `doctor`, `workspace`, `audit`, `scan`, `triage-csv`) | Never paste raw passwords, API keys, or private SSH keys into chat |
 | Collapses 100+ breached passwords into the ~8 Crown Jewel actions cutting 80%+ takeover risk | Review the exact diff & impact in `plan.json` before anything changes |
 | Looks up verified deletion portals & zero-bounce privacy emails ([`playbooks/sites.json`](playbooks/sites.json)) | Approve every mutation interactively via `disappear act` (**Tier 2:** explicit `y`; **Tier 3 irreversible:** type exact target name) |
 | Stages GDPR/CCPA drafts & browser handoffs without ever auto-submitting | Sign in with your own Touch ID / Passkeys in your local browser; non-TTY shells hard-refuse mutations (exit code `2`) |
 
 ---
 
-## Quick Start (1 Command · Node.js 20+)
+## Quick Start (Node.js 20+ · 0 Dependencies)
 
 ```bash
-# Install Disappear locally into ~/.disappear/app and link `disappear` to ~/.local/bin
+# Option 1: Zero-install ephemeral run (ideal for AI agents)
+npx disappear-cli doctor --json
+
+# Option 2: Global npm install
+npm install -g disappear-cli
+
+# Option 3: 1-line local install (<1s, bypasses strict npm policies)
 curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash
 
-# See the Swiss Cloak CLI banner & command palette
-disappear
-
-# Check which local CLIs/data sources are ready
+# Run your first grounded local & Google Workspace checks
 disappear doctor
-
-# Run a grounded local OS/SSH/git-secret + live GitHub audit
+disappear workspace
 disappear audit
 ```
 

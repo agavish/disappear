@@ -1022,12 +1022,19 @@ Type exact target name to confirm: <span class="t-bold">_</span></div>
           </div>
 
           <div class="tab-panel active" id="tab-install">
-            <div class="code-block" id="code-install">curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash
-disappear doctor
-disappear audit<button class="copy-inline" data-copy="curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash">Copy</button></div>
+            <div class="code-block" id="code-install"># Option 1: Zero-install for AI agents (npm)
+npx disappear-cli doctor --json
+
+# Option 2: Global npm install
+npm install -g disappear-cli
+
+# Option 3: 1-line local install (&lt;1s, bypasses strict npm policies)
+curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash<button class="copy-inline" data-copy="npx disappear-cli doctor --json">Copy npx</button></div>
             <div class="tab-note">
-              <span>Installs in &lt;1s with 0 npm packages. Requires Node.js 20+.</span>
-              <a href="https://github.com/agavish/disappear/blob/main/install.sh" target="_blank" rel="noopener">Inspect install.sh ↗</a>
+              <span>0 external dependencies · Node.js 20+ · publishes as <code>disappear-cli</code> on npm.</span>
+              <span>
+                <a href="https://www.npmjs.com/package/disappear-cli" target="_blank" rel="noopener">npm ↗</a> · <a href="https://github.com/agavish/disappear/blob/main/install.sh" target="_blank" rel="noopener">install.sh ↗</a>
+              </span>
             </div>
           </div>
 

@@ -20,6 +20,13 @@ Disappear is an open-source, pure Node.js 20+ ESM command-line tool that lets an
 
 ## Installation (< 1 Second, 0 Dependencies)
 ```bash
+# Ephemeral zero-install (npm)
+npx -y disappear-cli doctor --json
+
+# Global npm install
+npm install -g disappear-cli
+
+# 1-line local install (bypasses strict npm policies)
 curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash
 ```
 
@@ -27,7 +34,8 @@ curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh |
 | Command | Tier | Description |
 | :--- | :--- | :--- |
 | `disappear help --json` | Read | Machine-readable capability manifest (62ms) |
-| `disappear doctor [--live] [--json]` | Read | `<2ms` `$PATH` CLI detection (`gh`, `gmail`, `gcloud`, `wrangler`, `supabase`, `stripe`) + optional `--live` GitHub probe |
+| `disappear doctor [--live] [--json]` | Read | `<2ms` `$PATH` CLI detection (`gh`, `gmail`, `gdrive`, `gcalendar`, `gcloud`, `wrangler`, `supabase`, `stripe`) + optional `--live` GitHub probe |
+| `disappear workspace [--live] [--json]` | Read | Google Auth onboarding + read-only Gmail, Drive & Calendar privacy audit (100% optional with zero-auth fallbacks) |
 | `disappear audit [--live] [--json]` | Read | Local OS disk encryption/firewall, `~/.ssh` perms & algorithms, `.env` gitignore, `git ls-files` secrets + Shield Score |
 | `disappear scan <email> [--json]` | Read | Live breach scan via XposedOrNot (deduped by domain, combo-lists excluded, zero guessed `privacy@` emails) |
 | `disappear triage-csv <file.csv> [--json]` | Read | Minimum-Cut Risk Graph over password CSVs (zero raw password leaks) |

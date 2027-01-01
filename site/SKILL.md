@@ -14,14 +14,19 @@ description: 100% local, zero-dependency privacy CLI built for AI agents, operat
 4. **Every step is optional.** If a CLI or OAuth permission is missing, immediately use the zero-auth fallback so the user is never blocked.
 
 ## Standard Agent Workflow
-1. **Check installation (or install in <1s, 0 deps):**
+1. **Run ephemerally via `npx` or install locally (<1s, 0 deps):**
    ```bash
-   command -v disappear >/dev/null || curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash
+   # Ephemeral zero-install (preferred in agent sandboxes)
+   npx -y disappear-cli help --json
+
+   # Or permanent local install
+   command -v disappear >/dev/null || npm install -g disappear-cli || curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash
    ```
 2. **Discover capabilities & local data sources:**
    ```bash
    disappear help --json
    disappear doctor --json
+   disappear workspace --json
    disappear audit --json
    ```
 3. **Run targeted read-only audits (`--json` on every command):**
