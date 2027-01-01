@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Disappear — Agentic Privacy CLI (Hands-Free Prep, HITL Approvals Only)</title>
   <meta name="description" content="Disappear is a 100% local, zero-dependency agentic privacy CLI that AI agents (Claude Code, Antigravity, Codex, Cursor, Gemini) run hands-free — drafting GDPR emails and pre-filling DSAR forms in your browser, pausing only for HITL approvals." />
   <meta name="keywords" content="agentic privacy CLI, hands-free AI agent security, HITL approvals, local data removal, breach scanner CLI, GDPR deletion automation, OAuth audit, password triage, Claude Code skill, llms.txt" />
@@ -100,23 +100,25 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
     body {
       background: var(--bg);
       color: var(--ink);
       font-family: var(--font-sans);
       font-size: 16px;
       line-height: 1.55;
+      overflow-x: clip;
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
-    .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
 
     /* Nav */
     header {
       border-bottom: 1px solid var(--rule);
-      background: rgba(246, 245, 240, 0.92);
+      background: rgba(246, 245, 240, 0.94);
       backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       position: sticky;
       top: 0;
       z-index: 40;
@@ -125,16 +127,18 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       height: 60px;
     }
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       font-family: var(--font-display);
       font-weight: 700;
       font-size: 15px;
       letter-spacing: 0.08em;
+      min-width: 0;
     }
     .brand-tag {
       font-family: var(--font-mono);
@@ -142,23 +146,26 @@
       font-weight: 500;
       color: var(--muted);
       border: 1px solid var(--rule);
-      padding: 2px 8px;
+      padding: 2px 7px;
       letter-spacing: 0.04em;
+      white-space: nowrap;
     }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 18px;
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--muted);
+      flex-shrink: 0;
     }
     .nav-links a:hover { color: var(--ink); }
     .nav-cta {
       background: var(--ink);
       color: var(--bg) !important;
-      padding: 7px 14px;
+      padding: 8px 14px;
       font-weight: 600;
+      white-space: nowrap;
     }
     .nav-cta:hover { background: var(--crimson); }
 
@@ -173,6 +180,7 @@
       gap: 48px;
       align-items: center;
     }
+    .hero-grid > * { min-width: 0; }
     .eyebrow {
       display: inline-flex;
       align-items: center;
@@ -183,21 +191,22 @@
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
     }
-    .eyebrow .dot { width: 7px; height: 7px; background: var(--crimson); display: inline-block; }
+    .eyebrow .dot { width: 7px; height: 7px; background: var(--crimson); display: inline-block; flex-shrink: 0; }
     h1 {
       font-family: var(--font-display);
-      font-size: clamp(36px, 4.8vw, 56px);
-      line-height: 1.04;
+      font-size: clamp(30px, 4.8vw, 56px);
+      line-height: 1.05;
       letter-spacing: -0.03em;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
     .hero-sub {
       font-size: 17px;
       color: var(--muted);
       max-width: 520px;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
     .hero-sub strong { color: var(--ink); font-weight: 600; }
 
@@ -208,14 +217,18 @@
       border: 1.5px solid var(--rule-strong);
       background: var(--surface);
       max-width: 490px;
+      width: 100%;
+      min-width: 0;
     }
     .install-code {
       flex: 1;
-      padding: 13px 16px;
+      min-width: 0;
+      padding: 13px 14px;
       font-family: var(--font-mono);
       font-size: 13px;
       white-space: nowrap;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
     .install-code .p { color: var(--crimson); margin-right: 8px; user-select: none; }
     .copy-btn {
@@ -223,19 +236,21 @@
       color: var(--bg);
       border: none;
       padding: 0 18px;
+      min-height: 44px;
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       cursor: pointer;
+      flex-shrink: 0;
     }
     .copy-btn:hover { background: var(--pine); }
     .hero-meta {
       margin-top: 14px;
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 10px 16px;
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--muted);
@@ -253,6 +268,8 @@
       font-size: 12.5px;
       line-height: 1.55;
       overflow: hidden;
+      min-width: 0;
+      max-width: 100%;
     }
     .term-head {
       display: flex;
@@ -265,7 +282,7 @@
     }
     .term-dots { display: flex; gap: 6px; }
     .term-dots i { width: 8px; height: 8px; border-radius: 50%; background: #3A3A37; display: block; }
-    .term-body { padding: 18px 20px; white-space: pre; overflow-x: auto; }
+    .term-body { padding: 18px 20px; white-space: pre; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .t-dim { color: #8A8882; }
     .t-red { color: #EF4444; }
     .t-pine { color: #4ADE80; }
@@ -285,10 +302,10 @@
     }
     h2 {
       font-family: var(--font-display);
-      font-size: clamp(26px, 3.2vw, 36px);
+      font-size: clamp(24px, 3.2vw, 36px);
       line-height: 1.1;
       letter-spacing: -0.02em;
-      margin-bottom: 32px;
+      margin-bottom: 28px;
     }
 
     /* 3-step Hands-Free grid with matching CLI screenshots */
@@ -307,6 +324,7 @@
       flex-direction: column;
       justify-content: space-between;
       gap: 18px;
+      min-width: 0;
     }
     .step-num {
       font-family: var(--font-mono);
@@ -338,6 +356,8 @@
       font-size: 11px;
       line-height: 1.5;
       overflow: hidden;
+      min-width: 0;
+      max-width: 100%;
     }
     .mini-term-head {
       display: flex;
@@ -354,6 +374,7 @@
       padding: 12px 12px;
       white-space: pre;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
     .t-cyan { color: #38BDF8; }
 
@@ -367,6 +388,7 @@
       font-size: 13px;
       line-height: 1.65;
       white-space: pre-wrap;
+      overflow-wrap: anywhere;
       border: 1.5px solid #141413;
     }
     .copy-inline {
@@ -381,7 +403,8 @@
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      padding: 7px 12px;
+      padding: 8px 14px;
+      min-height: 36px;
       cursor: pointer;
     }
     .copy-inline:hover { background: var(--pine); border-color: var(--pine); }
@@ -390,16 +413,17 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px 14px;
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--muted);
     }
+    .prompt-note code { overflow-wrap: anywhere; }
     .prompt-note a { color: var(--ink); text-decoration: underline; }
 
     /* Footer */
     footer {
-      padding: 28px 0 40px;
+      padding: 28px 0 calc(36px + env(safe-area-inset-bottom));
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--muted);
@@ -411,13 +435,34 @@
       flex-wrap: wrap;
       gap: 14px;
     }
-    .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .foot-links { display: flex; gap: 16px; flex-wrap: wrap; }
     .foot-links a:hover { color: var(--ink); text-decoration: underline; }
 
     @media (max-width: 860px) {
       .hero-grid, .steps { grid-template-columns: 1fr; }
-      .hero { padding: 48px 0 44px; }
-      .prompt-box { padding: 52px 16px 18px; }
+      .hero-grid { gap: 32px; }
+      .hero { padding: 40px 0 40px; }
+      section { padding: 44px 0; }
+      .terminal { box-shadow: 5px 5px 0 #DCDAD2; font-size: 11.5px; }
+      .term-body { padding: 14px; }
+      .prompt-box { padding: 56px 16px 18px; font-size: 12px; }
+      .copy-inline { top: 10px; right: 10px; }
+    }
+
+    @media (max-width: 600px) {
+      .wrap { padding: 0 16px; }
+      .hide-sm { display: none; }
+      .nav { height: 56px; }
+      .brand { font-size: 14px; }
+      .brand-tag { font-size: 10px; padding: 2px 6px; }
+      .nav-cta { padding: 8px 12px; font-size: 11px; }
+      .hero-sub { font-size: 15.5px; }
+      .install-code { font-size: 12px; padding: 12px; }
+      .copy-btn { padding: 0 14px; }
+      .terminal { box-shadow: 4px 4px 0 #DCDAD2; font-size: 10.5px; }
+      .mini-term { box-shadow: 4px 4px 0 #DCDAD2; font-size: 10.5px; }
+      .step { padding: 20px 16px; }
+      .foot { flex-direction: column; align-items: flex-start; }
     }
   </style>
 </head>
@@ -436,8 +481,8 @@
         <span class="brand-tag" data-npm-ver>v2.0.8 · 0 DEPS</span>
       </a>
       <nav class="nav-links">
-        <a href="#how">How it works</a>
-        <a href="https://github.com/agavish/disappear" target="_blank" rel="noopener">GitHub</a>
+        <a href="#how" class="hide-sm">How it works</a>
+        <a href="https://github.com/agavish/disappear" target="_blank" rel="noopener" class="hide-sm">GitHub</a>
         <a href="#prompt" class="nav-cta">Hand to Agent</a>
       </nav>
     </div>
