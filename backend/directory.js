@@ -20,13 +20,13 @@ export const SERVICE_DIRECTORY = {
   "dropbox": {"domain":"dropbox.com","deleteUrl":"https://www.dropbox.com/account/delete","privacyEmail":"privacy@dropbox.com"},
   "trello": {"domain":"trello.com","deleteUrl":"https://id.atlassian.com/manage-profile/account-preferences","privacyEmail":"privacy@atlassian.com"},
   "myfitnesspal": {"domain":"myfitnesspal.com","deleteUrl":"https://www.myfitnesspal.com/account/delete-account","privacyEmail":"privacy@myfitnesspal.com"},
-  "ticketmaster": {"domain":"ticketmaster.com","deleteUrl":"https://privacy.ticketmaster.com/privacy-policy","privacyEmail":"privacy@ticketmaster.com"},
+  "ticketmaster": {"domain":"ticketmaster.com","deleteUrl":"https://privacyportal.onetrust.com/webform/ba6f9c5b-dda5-43bd-bac4-4e06afccd928/186b86ff-2643-4796-b67d-bb4c52f917d9","privacyEmail":"privacy@ticketmaster.com","note":"Official Ticketmaster OneTrust Privacy Request Portal."},
   "23andme": {"domain":"23andme.com","deleteUrl":"https://you.23andme.com/user/delete/","privacyEmail":"privacy@23andme.com"},
   "lastpass": {"domain":"lastpass.com","deleteUrl":"https://lastpass.com/delete_account.php","privacyEmail":"privacy@lastpass.com"},
   "twitter": {"domain":"x.com","deleteUrl":"https://x.com/settings/deactivate","privacyEmail":"dpo@x.com"},
   "facebook": {"domain":"facebook.com","deleteUrl":"https://accountscenter.facebook.com/personal_info/account_ownership_and_control","privacyEmail":"datarequests@support.facebook.com"},
   "yahoo": {"domain":"yahoo.com","deleteUrl":"https://edit.yahoo.com/config/delete_user","privacyEmail":"privacy@yahooinc.com"},
-  "zynga": {"domain":"zynga.com","deleteUrl":"https://www.zynga.com/privacy/policy","privacyEmail":"privacy@zynga.com"},
+  "zynga": {"domain":"zynga.com","deleteUrl":"https://privacy.zynga.com/portal/","privacyEmail":"privacy@zynga.com","note":"Official Zynga Personal Data Request Portal."},
   "deezer": {"domain":"deezer.com","deleteUrl":"https://www.deezer.com/account/delete","privacyEmail":"dpo@deezer.com"},
   "wattpad": {"domain":"wattpad.com","deleteUrl":"https://www.wattpad.com/settings","privacyEmail":"privacy@wattpad.com"},
   "gravatar": {"domain":"gravatar.com","deleteUrl":"https://wordpress.com/me/account/close","privacyEmail":"","note":"Automattic / WordPress.com handles deletion via account portal."},
@@ -34,7 +34,7 @@ export const SERVICE_DIRECTORY = {
   "disqus": {"domain":"disqus.com","deleteUrl":"https://disqus.com/home/settings/account/","privacyEmail":"privacy@disqus.com"},
   "chegg": {"domain":"chegg.com","deleteUrl":"https://www.chegg.com/my/account","privacyEmail":"privacy@chegg.com"},
   "duolingo": {"domain":"duolingo.com","deleteUrl":"https://drive-thru.duolingo.com/","privacyEmail":"privacy@duolingo.com"},
-  "stockx": {"domain":"stockx.com","deleteUrl":"https://stockx.com/privacy","privacyEmail":"privacy@stockx.com"},
+  "stockx": {"domain":"stockx.com","deleteUrl":"https://stockx.com/help/articles/how-do-i-delete-or-deactivate-my-account","privacyEmail":"privacy@stockx.com","note":"Links directly to the StockX Trust Center deletion request flow."},
   "evite": {"domain":"evite.com","deleteUrl":"https://www.evite.com/settings","privacyEmail":"privacy@evite.com"},
   "imgur": {"domain":"imgur.com","deleteUrl":"https://imgur.com/account/settings/account","privacyEmail":"privacy@imgur.com"},
   "dailymotion": {"domain":"dailymotion.com","deleteUrl":"https://www.dailymotion.com/settings/account","privacyEmail":"dpo@dailymotion.com"},
@@ -52,23 +52,23 @@ export const SERVICE_DIRECTORY = {
   "zoom": {"domain":"zoom.us","deleteUrl":"https://zoom.us/account","privacyEmail":"privacy@zoom.us"},
   "github": {"domain":"github.com","deleteUrl":"https://github.com/settings/admin","privacyEmail":"privacy@github.com"},
   "doordash": {"domain":"doordash.com","deleteUrl":"https://help.doordash.com/consumers/s/article/How-to-deactivate-your-DoorDash-Account","privacyEmail":"privacy@doordash.com"},
-  "cargurus": {"domain":"cargurus.com","deleteUrl":"https://www.cargurus.com/Cars/privacyPolicy.html","privacyEmail":"privacy@cargurus.com"},
+  "cargurus": {"domain":"cargurus.com","deleteUrl":"https://www.cargurus.com/about/contact-us","privacyEmail":"privacy@cargurus.com","note":"Select 'I'd like to delete my CarGurus account' on the contact form or email privacy@cargurus.com."},
   "underarmour": {"domain":"underarmour.com","deleteUrl":"https://privacy.underarmour.com/s/article/Privacy-Rights-Request-Form?language=en_US","privacyEmail":"","note":"Handles deletion via Under Armour Privacy Rights Request Form."},
-  "madisonsquaregardensports": {"domain":"msgsports.com","deleteUrl":"https://www.msgsports.com/privacy/","privacyEmail":"privacy@msg.com"},
+  "madisonsquaregardensports": {"domain":"msgsports.com","deleteUrl":"https://www.msgknicks.com/","privacyEmail":"privacy@msg.com","note":"Email privacy@msg.com or use 'Your Privacy Choices' footer opt-out."},
   "parkmobile": {"domain":"parkmobile.io","deleteUrl":"https://privacyportal.onetrust.com/webform/27d9029b-6fdd-4c36-8971-2cf0c03cd05f/f7639b9a-0290-4916-b6b9-4088928e634e","privacyEmail":"legal@parkmobile.io","note":"Official OneTrust deletion webform & legal@parkmobile.io."},
   "myheritage": {"domain":"myheritage.com","deleteUrl":"https://www.myheritage.com/account/delete","privacyEmail":"privacy@myheritage.com"},
-  "bonobos": {"domain":"bonobos.com","deleteUrl":"https://bonobos.com/pages/privacy-notice","privacyEmail":"","note":"Portal-only via Bonobos Information Management Center (no privacy@ email)."},
-  "houzz": {"domain":"houzz.com","deleteUrl":"https://www.houzz.com/privacyPolicy","privacyEmail":"privacy@houzz.com"},
-  "luminpdf": {"domain":"luminpdf.com","deleteUrl":"https://www.luminpdf.com/privacy-policy/","privacyEmail":"support@luminpdf.com"},
-  "promo": {"domain":"promo.com","deleteUrl":"https://promo.com/privacy-policy","privacyEmail":"support@promo.com"},
-  "luxottica": {"domain":"luxottica.com","deleteUrl":"https://www.essilorluxottica.com/en/privacy-notice/","privacyEmail":"dpo@luxottica.com"},
+  "bonobos": {"domain":"bonobos.com","deleteUrl":"https://privacyportal.onetrust.com/webform/83bf58be-a7d0-4345-95ff-09f10be63f06/77a4a6c6-8ab0-48b2-a8cd-901919a8938a","privacyEmail":"","note":"Official Bonobos Information Management Center (OneTrust DSAR webform; no privacy@ email)."},
+  "houzz": {"domain":"houzz.com","deleteUrl":"https://www.houzz.com/editProfile","privacyEmail":"privacy@houzz.com","note":"Go to Account Settings → Privacy Choices → Delete My Houzz Account, or email privacy@houzz.com."},
+  "luminpdf": {"domain":"luminpdf.com","deleteUrl":"https://app.luminpdf.com/","privacyEmail":"support@luminpdf.com","note":"Email support@luminpdf.com for GDPR/CCPA erasure or close inside app settings."},
+  "promo": {"domain":"promo.com","deleteUrl":"https://promo.com/","privacyEmail":"support@promo.com","note":"Email support@promo.com for account erasure."},
+  "luxottica": {"domain":"luxottica.com","deleteUrl":"https://www.essilorluxottica.com/en/contacts/","privacyEmail":"privacy@essilorluxottica.com","note":"Email privacy@essilorluxottica.com specifying your country and brand."},
   "8tracks": {"domain":"8tracks.com","deleteUrl":"https://8tracks.com/settings/account","privacyEmail":"","note":"Account deletion handled via 8tracks account settings."},
   "drizly": {"domain":"drizly.com","deleteUrl":"https://help.uber.com/riders/article/submit-a-privacy-inquiry?nodeId=489292a2-27ce-42f5-9a47-d4dd017559fd","privacyEmail":"","note":"Shut down in 2024 — Uber handles Drizly deletion requests via its web privacy portal only."},
   "streeteasy": {"domain":"streeteasy.com","deleteUrl":"https://privacy.zillowgroup.com/","privacyEmail":"privacy@zillowgroup.com","note":"Owned by Zillow Group"},
-  "adidas": {"domain":"adidas.com","deleteUrl":"https://www.adidas.com/us/privacy_policy","privacyEmail":"DataProtection@adidas.com"},
-  "viator": {"domain":"viator.com","deleteUrl":"https://www.viator.com/support/privacyPolicy","privacyEmail":"privacy@viator.com"},
-  "getyourguide": {"domain":"getyourguide.com","deleteUrl":"https://www.getyourguide.com/privacy_policy","privacyEmail":"privacy@getyourguide.com"},
-  "booking": {"domain":"booking.com","deleteUrl":"https://www.booking.com/content/privacy.html","privacyEmail":"dataprotectionoffice@booking.com"},
+  "adidas": {"domain":"adidas.com","deleteUrl":"https://www.adidas.com/us/help/us-adidas-runtastic/how-do-i-delete-my-adidas-andor-runtastic-accounts","privacyEmail":"DataProtection@adidas.com","note":"Settings → Manage account → Delete my Data and account, or email DataProtection@adidas.com."},
+  "viator": {"domain":"viator.com","deleteUrl":"https://privacyportal.onetrust.com/webform/da774af3-e615-4e8c-8a28-3d13e98367c5/eec32c7b-1a9d-44ae-b04f-7bdaf6c4ee2c","privacyEmail":"privacy@viator.com","note":"Official Viator OneTrust Privacy Request Form."},
+  "getyourguide": {"domain":"getyourguide.com","deleteUrl":"https://www.getyourguide.com/contact/","privacyEmail":"privacy@getyourguide.com","note":"Use Contact Form under 'Delete account' or email privacy@getyourguide.com."},
+  "booking": {"domain":"booking.com","deleteUrl":"https://www.booking.com/content/dsar.html","privacyEmail":"dataprotectionoffice@booking.com","note":"Official Booking.com Data Subject Request form (or Account → Security settings → Delete account)."},
 };
 
 export const COMBO_LIST_DUMPS = new Set(["cit0day","exploitin","collection1","collection2","14billionrecords","nazapi","antipublic","comb","stealerlogs","alientxtbase","breachcompilation","onliner","verificationsio"]);
@@ -86,10 +86,10 @@ export function enrichServiceInfo(serviceName = "", rawDomain = "") {
   const brokerMatch = DATA_BROKERS.find((b) => b.id === key || b.domain === normDomain || (domainKey && b.domain.split(".")[0] === domainKey) || b.serviceName.toLowerCase().replace(/[^a-z0-9]/g, "") === key);
   const matched = brokerMatch || SERVICE_DIRECTORY[key] || (domainKey ? SERVICE_DIRECTORY[domainKey] : null) || null;
   const cleanDomain = (matched?.domain || normDomain).toLowerCase();
-  const deleteUrl = matched?.deleteUrl || (cleanDomain ? `https://${cleanDomain}/privacy` : `https://www.google.com/search?q=${encodeURIComponent(`"${serviceName}" delete account privacy request`)}`);
+  const deleteUrl = matched?.deleteUrl || `https://www.google.com/search?q=${encodeURIComponent(`"${serviceName || cleanDomain}" ("delete account" OR "privacy request" OR "data deletion")`)}`;
   const privacyEmail = matched?.privacyEmail || "";
   const privacyEmailVerified = Boolean(privacyEmail);
-  return { domain: cleanDomain, deleteUrl, privacyEmail, privacyEmailVerified, removalChannel: privacyEmailVerified ? "email_and_portal" : "portal_only", isComboList: false, note: matched?.note || (privacyEmailVerified ? "" : "No verified privacy email on file — use the official removal portal instead of guessing.") };
+  return { domain: cleanDomain, deleteUrl, privacyEmail, privacyEmailVerified, removalChannel: privacyEmailVerified ? "email_and_portal" : "portal_only", isComboList: false, note: matched?.note || (privacyEmailVerified ? "" : "No curated deletion portal or verified privacy email on file — search leads directly to the official deletion form instead of a passive privacy policy.") };
 }
 
 export function classifySeverity(exposedData = []) {

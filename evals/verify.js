@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 
-import { DATA_BROKERS, enrichServiceInfo, classifySeverity, dedupeBreachesByDomain } from '../backend/directory.js';
+import { DATA_BROKERS, SERVICE_DIRECTORY, enrichServiceInfo, classifySeverity, dedupeBreachesByDomain } from '../backend/directory.js';
 import { loadPlaybooks, findPlaybook } from '../backend/playbooks.js';
 import { buildRiskGraph } from '../backend/riskGraph.js';
 import { buildMentionDorks, classifyMentionUrl, DARK_WEB_NEUTRALIZATION_KIT } from '../backend/mentionsRadar.js';
@@ -57,9 +57,12 @@ test('Zero-Bounce Directory: never fabricates privacy@<unknown>, separates combo
 
   assert.equal(enrichServiceInfo('LuminPDF', 'luminpdf.com').privacyEmail, 'support@luminpdf.com');
   assert.equal(enrichServiceInfo('Promo', 'promo.com').privacyEmail, 'support@promo.com');
-  assert.equal(enrichServiceInfo('Bonobos', 'bonobos.com').privacyEmail, '');
+  const bonobos = enrichServiceInfo('Bonobos', 'bonobos.com');
+  assert.equal(bonobos.privacyEmail, '');
+  assert.match(bonobos.deleteUrl, /^https:\/\/privacyportal\.onetrust\.com\/webform\//, 'Bonobos must point to its actionable OneTrust DSAR webform');
   assert.equal(enrichServiceInfo('Drizly', 'drizly.com').privacyEmail, '');
   assert.equal(enrichServiceInfo('Radaris', 'radaris.com').privacyEmail, '');
+  assert.ok(!unknown.deleteUrl.endsWith('/privacy'), 'Unknown domains must not blindly guess passive /privacy pages');
 
   assert.equal(classifySeverity(['Email addresses', 'Names']), 'low');
   assert.equal(classifySeverity(['Physical addresses']), 'medium');
@@ -76,11 +79,16 @@ test('Zero-Bounce Directory: never fabricates privacy@<unknown>, separates combo
 test('Playbooks Registry: all curated sites use HTTPS URLs, valid weights & verified emails', () => {
   const { sites } = loadPlaybooks();
   assert.ok(sites.length >= 35);
+  const PASSIVE_POLICY_RE = /\/(privacy[-_]?policy|privacy[-_]?notice|privacypolicy)(\.html)?\/?$/i;
   for (const s of sites) {
     assert.ok(s.domain && s.name && s.riskWeight >= 10 && s.riskWeight <= 100);
     for (const f of ['passkeyUrl', 'changePasswordUrl', 'deleteUrl']) {
       if (s[f]) assert.match(s[f], /^https:\/\//);
     }
+    if (s.deleteUrl) assert.doesNotMatch(s.deleteUrl, PASSIVE_POLICY_RE, `Playbook ${s.domain} deleteUrl must be an actionable portal, not a passive policy page`);
+  }
+  for (const [k, v] of Object.entries(SERVICE_DIRECTORY)) {
+    if (v.deleteUrl) assert.doesNotMatch(v.deleteUrl, PASSIVE_POLICY_RE, `Directory ${k} deleteUrl must be an actionable portal, not a passive policy page`);
   }
   assert.equal(findPlaybook('https://twitter.com/login')?.domain, 'x.com');
   assert.equal(findPlaybook('trello.com')?.domain, 'atlassian.com');
