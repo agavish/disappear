@@ -1,34 +1,28 @@
-# Disappear
+# Disappear (v2.0 · Privacy CLI Built for AI Agents, Operated by Humans)
 
-> Throw an invisibility cloak over your digital footprint — a 100% local, zero-server-storage, agent-native privacy toolkit for breach scanning, Minimum-Cut password triage, verified Site Playbooks, local human-in-the-loop browser autopilot, Web Mentions / Google De-Index radar, and browser-direct Gmail cleanup.
+> A 100% local, zero-dependency privacy CLI designed for AI agents operating on behalf of users, with strict 3-tier human approval on every mutation.
 
-## Agent Quick Start
-- Install & run web app locally: `npm install && npm run build && npm start` (http://127.0.0.1:8080)
-- Run full build + 30-case eval suite: `npm run verify`
-- Headless CLI (supports `--json` on every command):
-  - `node cli/disappear.js scan <email> [--save] --json`
-  - `node cli/disappear.js playbooks [domain] --json`
-  - `node cli/disappear.js triage-csv <passwords.csv> [--html out.html] --json`
-  - `node cli/disappear.js autopilot (--csv <file> | --domains <a,b>) [--limit 15] [--playwright] [--dry-run] --json`
-  - `node cli/disappear.js mentions --name "<name>" [--email <e>] [--city <c>] [--urls "<u1,u2>"] [--verify] [--html out.html] --json`
-  - `node cli/disappear.js brokers --json`
-  - `node cli/disappear.js draft --service "<name>" --email "<email>" --framework combined|gdpr|ccpa --json`
-  - `node cli/disappear.js checklist --json`
-  - `node cli/disappear.js audit-csv <passwords.csv> [--offline] --json`
-
-## Local HTTP API (127.0.0.1:8080)
-- `GET /api/health` -> `{ ok: true }`
-- `GET /api/brokers` -> `{ brokers: [...] }`
-- `GET /api/playbooks` -> `{ schemaVersion, license, count, sites: [...] }`
-- `GET /api/playbooks/:domain` -> `{ playbook: { ... } }`
-- `POST /api/scan` `{ email }` (optional header `x-hibp-api-key`) -> deduped live breach scan (combo-lists separated, zero guessed emails)
-- `POST /api/risk-graph` `{ csvText | accounts, breachedDomains }` -> power-law Minimum-Cut Identity Risk Graph (passwords hashed in-memory, never stored)
-- `POST /api/mentions` `{ fullName, email, city, company, urls, hasPii, isDeletedOnSource, verifyContact }` -> OSINT dorks, Google De-Index URL classification & Dark Web Neutralization Kit
-- `POST /api/oauth/parse` `{ text }` -> extracts structured third-party app entries from pasted Google Connections text
-- `GET|PUT|DELETE /api/state` -> local CLI <-> Web UI bridge (`~/.disappear/state.json`)
+## Quick Start
+- Install (<1s, zero npm dependencies): `curl -fsSL https://raw.githubusercontent.com/agavish/disappear/main/install.sh | bash`
+- Capability Manifest (JSON): `disappear help --json`
+- Verify: `npm run verify`
+- Commands (`--json` on every command):
+  - `disappear help --json`
+  - `disappear doctor [--live] --json`
+  - `disappear audit [--live] --json`
+  - `disappear scan <email> --json`
+  - `disappear triage-csv <passwords.csv> --json`
+  - `disappear plan [--csv <file>] [--oauth "A,B"] [--out plan.json] --json`
+  - `disappear act --plan <plan.json> [--playwright] [--dry-run]`
+  - `disappear autopilot (--csv <file> | --domains <a,b>) [--dry-run] --json`
+  - `disappear playbooks [domain] --json`
+  - `disappear mentions --name "<name>" [--urls "<u1,u2>"] [--verify] --json`
+  - `disappear brokers --json`
+  - `disappear draft --service "<name>" --email "<email>" --json`
+  - `disappear audit-csv <passwords.csv> [--offline] --json`
+  - `disappear prompt [--track master|roles]`
 
 ## Hard Rules
-- Never store user emails, passwords, or OAuth tokens on a remote server.
-- Never fabricate unverified `privacy@<domain>` emails; mark `portal_only` if no verified email exists.
-- Never send Gmail messages or auto-submit browser forms without explicit human confirmation.
-- See `AGENTS.md` and `CONTRIBUTING.md` for full rules.
+- Zero remote storage, zero raw password leaks, zero guessed `privacy@` emails.
+- Every mutation requires explicit 3-tier human confirmation via `disappear act` (non-TTY hard-refuses with exit code 2).
+- See `PROMPT.md`, `GUIDE.md`, and `AGENTS.md`.

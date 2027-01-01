@@ -1,7 +1,7 @@
 {
   "name": "disappear",
-  "version": "1.2.0",
-  "description": "100% local, Swiss-styled privacy CLI & Digital Safety 101 AI Agent toolkit: grounded audits, Minimum-Cut password triage, 3-tier human-approved remediation, verified Site Playbooks, and zero-bounce GDPR/CCPA deletion.",
+  "version": "2.0.0",
+  "description": "Privacy CLI built for AI agents, operated by humans. 100% local, zero-dependency toolkit for grounded security audits, Minimum-Cut password triage, verified Site Playbooks, zero-bounce GDPR/CCPA deletion, and 3-tier human-approved remediation.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -15,8 +15,6 @@
     "disappear": "./cli/disappear.js"
   },
   "files": [
-    "dist",
-    "server.js",
     "backend",
     "cli",
     "playbooks",
@@ -30,25 +28,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "prepare": "npm run build",
-    "start": "node server.js",
-    "check": "node --check server.js && node --check backend/directory.js && node --check backend/playbooks.js && node --check backend/riskGraph.js && node --check backend/mentionsRadar.js && node --check backend/privacyVerifier.js && node --check backend/reportRenderer.js && node --check backend/auditors.js && node --check backend/executor.js && node --check shared/csv.js && node --check cli/disappear.js && node --check cli/autopilot.js && node --check cli/tui.js && node --check evals/run_evals.js && node --check evals/hard_evals.js",
-    "eval": "node --test evals/run_evals.js evals/hard_evals.js",
-    "eval:hard": "node --test evals/hard_evals.js",
-    "verify": "npm run check && npm run build && npm run eval"
-  },
-  "dependencies": {
-    "express": "^4.21.2",
-    "lucide-react": "^0.487.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.1.3",
-    "@vitejs/plugin-react": "^4.3.4",
-    "tailwindcss": "^4.1.3",
-    "vite": "^6.2.6"
+    "check": "node --check backend/directory.js && node --check backend/playbooks.js && node --check backend/riskGraph.js && node --check backend/mentionsRadar.js && node --check backend/privacyVerifier.js && node --check backend/auditors.js && node --check backend/executor.js && node --check shared/csv.js && node --check cli/disappear.js && node --check cli/autopilot.js && node --check cli/tui.js && node --check evals/verify.js",
+    "eval": "node --test evals/verify.js",
+    "verify": "npm run check && npm run eval"
   }
 }

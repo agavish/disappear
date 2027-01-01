@@ -37,7 +37,7 @@ export function badge(level, label) {
 /**
  * Renders the iconic Disappear Invisibility Cloak mark in crisp Swiss terminal geometry.
  */
-export function renderCloakBanner({ subtitle = 'DIGITAL SAFETY 101 · 100% LOCAL PRIVACY CLI' } = {}) {
+export function renderCloakBanner({ subtitle = 'PRIVACY TOOL FOR AI AGENTS · OPERATED BY HUMANS' } = {}) {
   const dot = style.crimsonBold('●');
   const bar1 = style.pineBold('━━━━━━━━━━━');
   const bar2 = style.pine('━━━━━━━');
@@ -46,13 +46,13 @@ export function renderCloakBanner({ subtitle = 'DIGITAL SAFETY 101 · 100% LOCAL
 
   return [
     '',
-    `  ${style.muted('┌')} ${style.bold('DISAPPEAR')} ${style.muted('·')} ${style.dim('v1.2 · SWISS EDITION')}                      ${style.muted('+')}`,
+    `  ${style.muted('┌')} ${style.bold('DISAPPEAR')} ${style.muted('·')} ${style.dim('v2.0 · AGENT PRIVACY CLI')}                  ${style.muted('+')}`,
     `  ${rule}`,
-    `       ${style.bold('▄▄▄▄▄')}     ${dot}       ${style.bold('Throw an invisibility cloak')}`,
-    `     ${style.bold('▄█▀   ▀█▄')}           ${style.dim('over your digital footprint.')}`,
+    `       ${style.bold('▄▄▄▄▄')}     ${dot}       ${style.bold('Privacy cloak for AI agents')}`,
+    `     ${style.bold('▄█▀   ▀█▄')}           ${style.dim('operating on behalf of humans.')}`,
     `     ${style.bold('██     ██')}`,
     `    ${style.bold('▄█▀     ▀█▄')}          ${style.muted(subtitle)}`,
-    `   ${style.bold('▄██   ▄   ██▄')}         ${style.pine('● 100% Local')}  ${style.muted('·')}  ${style.dim('Zero Cloud DB')}  ${style.muted('·')}  ${style.dim('Approval-Gated')}`,
+    `   ${style.bold('▄██   ▄   ██▄')}         ${style.pine('● 100% Local')}  ${style.muted('·')}  ${style.dim('0 Dependencies')}  ${style.muted('·')}  ${style.dim('Human-Gated')}`,
     `  ${style.bold('████  ███  ████')}`,
     `     ${bar1}`,
     `       ${bar2}`,

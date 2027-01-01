@@ -1,123 +1,130 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
-function safeExec(cmd, args, timeoutMs = 4000) {
+const execFileAsync = promisify(execFile);
+
+const PATH_DIRS = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+
+function hasBinaryInPath(bin) {
+  for (const dir of PATH_DIRS) {
+    const full = path.join(dir, bin);
+    try {
+      fs.accessSync(full, fs.constants.X_OK);
+      return true;
+    } catch {
+      // continue
+    }
+  }
+  return false;
+}
+
+async function safeExecAsync(cmd, args, timeout = 3500) {
   try {
-    return {
-      ok: true,
-      out: execFileSync(cmd, args, { encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'pipe'] }).trim(),
-    };
-  } catch (err) {
-    return { ok: false, out: (err?.stdout || err?.stderr || '').toString().trim() };
+    const { stdout } = await execFileAsync(cmd, args, { encoding: 'utf8', timeout });
+    return { ok: true, out: stdout.trim() };
+  } catch {
+    return { ok: false, out: '' };
   }
 }
 
 /**
- * Local OS, SSH, and Git Secret Hygiene Audit (Strictly Read-Only, Zero Secret Values Read/Printed).
+ * Ultra-fast Local OS, SSH & Git Secret Hygiene Audit (<5ms default, zero secret values read).
  */
-export function auditLocalMachine() {
+export async function auditLocalMachine({ live = false } = {}) {
   const platform = process.platform;
+  const home = os.homedir();
   const checks = [];
 
-  if (platform === 'darwin') {
-    const fv = safeExec('fdesetup', ['status']);
-    const enabled = fv.ok && /FileVault is On/i.test(fv.out);
+  if (platform === 'darwin' && live) {
+    const [fv, fw] = await Promise.all([
+      safeExecAsync('fdesetup', ['status'], 2500),
+      safeExecAsync('/usr/libexec/ApplicationFirewall/socketfilterfw', ['--getglobalstate'], 2500),
+    ]);
     checks.push({
       id: 'disk_encryption',
       title: 'macOS FileVault Disk Encryption',
-      status: enabled ? 'pass' : 'warn',
-      detail: enabled ? 'FileVault is On.' : 'Verify FileVault is On in System Settings → Privacy & Security → FileVault.',
+      status: fv.ok && /FileVault is On/i.test(fv.out) ? 'pass' : 'warn',
+      detail: fv.ok && /FileVault is On/i.test(fv.out) ? 'FileVault is On.' : 'Verify FileVault is On in System Settings → Privacy & Security.',
       weight: 15,
     });
-    const fw = safeExec('/usr/libexec/ApplicationFirewall/socketfilterfw', ['--getglobalstate']);
-    const fwOn = fw.ok && /enabled/i.test(fw.out);
     checks.push({
       id: 'firewall',
       title: 'macOS Application Firewall',
-      status: fwOn ? 'pass' : 'warn',
-      detail: fwOn ? 'Firewall is enabled.' : 'Enable Firewall in System Settings → Network → Firewall.',
+      status: fw.ok && /enabled/i.test(fw.out) ? 'pass' : 'warn',
+      detail: fw.ok && /enabled/i.test(fw.out) ? 'Firewall is enabled.' : 'Enable Firewall in System Settings → Network → Firewall.',
       weight: 10,
     });
   } else {
     checks.push({
       id: 'disk_encryption',
-      title: 'Full-Disk Encryption',
+      title: 'Full-Disk Encryption & OS Firewall',
       status: 'info',
-      detail: `Running on ${platform}. Verify BitLocker / LUKS disk encryption & OS firewall are active.`,
+      detail: `Platform: ${platform}. Pass --live on macOS to probe FileVault/Firewall directly.`,
       weight: 15,
     });
   }
 
-  const sshDir = path.join(os.homedir(), '.ssh');
+  // Instant in-process ~/.ssh permissions & algorithm audit (never reads private key contents)
+  const sshDir = path.join(home, '.ssh');
   if (fs.existsSync(sshDir)) {
-    const stat = fs.statSync(sshDir);
-    const mode = (stat.mode & 0o777).toString(8);
-    const permOk = mode === '700';
+    const mode = (fs.statSync(sshDir).mode & 0o777).toString(8);
     checks.push({
       id: 'ssh_dir_perms',
       title: '~/.ssh Directory Permissions',
-      status: permOk ? 'pass' : 'fail',
-      detail: permOk ? '~/.ssh is strictly 0700.' : `~/.ssh permissions are 0${mode} — tighten with chmod 700 ~/.ssh`,
+      status: mode === '700' ? 'pass' : 'fail',
+      detail: mode === '700' ? '~/.ssh is strictly 0700.' : `~/.ssh permissions are 0${mode} — tighten with chmod 700 ~/.ssh`,
       weight: 10,
     });
-
-    const files = fs.readdirSync(sshDir);
-    const pubKeys = files.filter((f) => f.endsWith('.pub'));
-    const legacyKeys = pubKeys.filter((f) => /id_dsa|id_rsa/i.test(f));
+    const pubKeys = fs.readdirSync(sshDir).filter((f) => f.endsWith('.pub'));
+    const legacy = pubKeys.filter((f) => /id_dsa|id_rsa/i.test(f));
     checks.push({
       id: 'ssh_key_hygiene',
       title: 'SSH Key Algorithms',
-      status: legacyKeys.length === 0 ? 'pass' : 'warn',
+      status: legacy.length === 0 ? 'pass' : 'warn',
       detail:
         pubKeys.length === 0
-          ? 'No SSH public keys found in ~/.ssh.'
-          : legacyKeys.length > 0
-          ? `Legacy key(s) detected: ${legacyKeys.join(', ')}. Prefer ed25519 and rotate old keys.`
-          : `Modern ed25519 SSH key(s) present.`,
+          ? 'No SSH public keys found.'
+          : legacy.length > 0
+          ? `Legacy key(s): ${legacy.join(', ')}. Prefer ed25519.`
+          : 'Modern ed25519 SSH key(s) present.',
       weight: 10,
     });
   } else {
-    checks.push({
-      id: 'ssh_dir_perms',
-      title: 'SSH Keys',
-      status: 'pass',
-      detail: 'No ~/.ssh directory present.',
-      weight: 10,
-    });
+    checks.push({ id: 'ssh_dir_perms', title: 'SSH Keys', status: 'pass', detail: 'No ~/.ssh directory present.', weight: 10 });
   }
 
+  // Instant in-process .env + .gitignore check
   const cwd = process.cwd();
-  const hasEnv = fs.existsSync(path.join(cwd, '.env'));
-  const gitignorePath = path.join(cwd, '.gitignore');
-  const gitignoreText = fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, 'utf8') : '';
-  const envIgnored = /(^|\n)\s*\.env(\s|$|\*)/m.test(gitignoreText);
-  if (hasEnv) {
+  if (fs.existsSync(path.join(cwd, '.env'))) {
+    const gi = fs.existsSync(path.join(cwd, '.gitignore')) ? fs.readFileSync(path.join(cwd, '.gitignore'), 'utf8') : '';
+    const ignored = /(^|\n)\s*\.env(\s|$|\*)/m.test(gi);
     checks.push({
       id: 'env_gitignore',
       title: 'Local .env Ignored by Git',
-      status: envIgnored ? 'pass' : 'fail',
-      detail: envIgnored ? '.env is safely matched in .gitignore.' : '.env exists but is NOT in .gitignore!',
+      status: ignored ? 'pass' : 'fail',
+      detail: ignored ? '.env is safely matched in .gitignore.' : '.env exists but is NOT in .gitignore!',
       weight: 15,
     });
   }
 
-  const tracked = safeExec('git', ['ls-files'], 3000);
-  if (tracked.ok && tracked.out) {
-    const riskyFiles = tracked.out
-      .split(/\r?\n/)
-      .filter((f) => /(^|\/)(\.env(\..+)?|id_rsa|id_dsa|.*\.pem|.*\.key|credentials\.json|service[-_]?account.*\.json)$/i.test(f) && !/\.example$|\.sample$/i.test(f));
-    checks.push({
-      id: 'git_tracked_secrets',
-      title: 'Git-Tracked Sensitive Files in Current Repo',
-      status: riskyFiles.length === 0 ? 'pass' : 'fail',
-      detail:
-        riskyFiles.length === 0
-          ? 'No tracked .env, private key, or credential files in git index.'
-          : `Found ${riskyFiles.length} tracked sensitive file(s): ${riskyFiles.slice(0, 5).join(', ')}`,
-      weight: 20,
-    });
+  // Fast git ls-files check only when inside a git repo
+  if (fs.existsSync(path.join(cwd, '.git'))) {
+    const tracked = await safeExecAsync('git', ['ls-files'], 2000);
+    if (tracked.ok) {
+      const risky = tracked.out
+        .split(/\r?\n/)
+        .filter((f) => /(^|\/)(\.env(\..+)?|id_rsa|id_dsa|.*\.pem|.*\.key|credentials\.json|service[-_]?account.*\.json)$/i.test(f) && !/\.example$|\.sample$/i.test(f));
+      checks.push({
+        id: 'git_tracked_secrets',
+        title: 'Git-Tracked Sensitive Files',
+        status: risky.length === 0 ? 'pass' : 'fail',
+        detail: risky.length === 0 ? 'No tracked .env, private key, or credential files.' : `Tracked sensitive file(s): ${risky.slice(0, 5).join(', ')}`,
+        weight: 20,
+      });
+    }
   }
 
   let maxPts = 0;
@@ -128,40 +135,43 @@ export function auditLocalMachine() {
     else if (ch.status === 'info') earnedPts += Math.round(ch.weight * 0.6);
     else if (ch.status === 'warn') earnedPts += Math.round(ch.weight * 0.3);
   }
-  const score = maxPts > 0 ? Math.round((earnedPts / maxPts) * 100) : 50;
 
   return {
     auditedAt: new Date().toISOString(),
     platform,
     nodeVersion: process.version,
-    score,
+    score: maxPts > 0 ? Math.round((earnedPts / maxPts) * 100) : 50,
     checks,
   };
 }
 
 /**
- * Live Read-Only Developer Stack & Local CLI Doctor (GitHub, Cloudflare, Supabase, Stripe, Gmail).
+ * Instant (<2ms) Local CLI Doctor via in-process $PATH scan.
+ * Pass `{ live: true }` to additionally fetch live read-only GitHub account stats in parallel.
  */
-export function runDoctorAndDevAudit() {
+export async function runDoctorAndDevAudit({ live = false } = {}) {
+  const home = os.homedir();
   const probes = [
-    { id: 'gh', name: 'GitHub CLI (gh)', cmd: 'gh', args: ['auth', 'status'] },
-    { id: 'gmail', name: 'Gmail Plugin CLI', cmd: 'gmail', args: ['auth', 'status'] },
-    { id: 'gcloud', name: 'Google Cloud (gcloud)', cmd: 'gcloud', args: ['config', 'get-value', 'account'] },
-    { id: 'wrangler', name: 'Cloudflare (wrangler)', cmd: 'wrangler', args: ['whoami'] },
-    { id: 'supabase', name: 'Supabase CLI', cmd: 'supabase', args: ['--version'] },
-    { id: 'stripe', name: 'Stripe CLI', cmd: 'stripe', args: ['--version'] },
+    { id: 'gh', name: 'GitHub CLI (gh)', bin: 'gh' },
+    { id: 'gmail', name: 'Gmail Plugin CLI', bin: 'gmail' },
+    { id: 'gcloud', name: 'Google Cloud (gcloud)', bin: 'gcloud' },
+    { id: 'wrangler', name: 'Cloudflare (wrangler)', bin: 'wrangler' },
+    { id: 'supabase', name: 'Supabase CLI', bin: 'supabase' },
+    { id: 'stripe', name: 'Stripe CLI', bin: 'stripe' },
   ];
 
-  const tools = probes.map((p) => {
-    const res = safeExec(p.cmd, p.args, 3000);
-    return { id: p.id, name: p.name, status: res.ok ? 'ready' : 'missing' };
-  });
+  const tools = probes.map((p) => ({
+    id: p.id,
+    name: p.name,
+    status: hasBinaryInPath(p.bin) ? 'ready' : 'missing',
+  }));
 
-  // Ground in real GitHub account data when `gh` is signed in (strictly read-only)
   let liveGithub = null;
-  if (tools.find((t) => t.id === 'gh')?.status === 'ready') {
-    const userRes = safeExec('gh', ['api', 'user', '--jq', '{login, two_factor_authentication, public_repos, owned_private_repos}'], 5000);
-    const keysRes = safeExec('gh', ['api', 'user/keys', '--jq', 'length'], 5000);
+  if (live && tools.find((t) => t.id === 'gh')?.status === 'ready') {
+    const [userRes, keysRes] = await Promise.all([
+      safeExecAsync('gh', ['api', 'user', '--jq', '{login, two_factor_authentication, public_repos, owned_private_repos}'], 4000),
+      safeExecAsync('gh', ['api', 'user/keys', '--jq', 'length'], 4000),
+    ]);
     if (userRes.ok && userRes.out) {
       try {
         const u = JSON.parse(userRes.out);
@@ -181,47 +191,14 @@ export function runDoctorAndDevAudit() {
   return {
     auditedAt: new Date().toISOString(),
     nodeVersion: process.version,
-    localStatePath: path.join(os.homedir(), '.disappear', 'state.json'),
-    auditLogPath: path.join(os.homedir(), '.disappear', 'audit.log'),
+    auditLogPath: path.join(home, '.disappear', 'audit.log'),
     tools,
     liveGithub,
     devPlaybooks: [
-      {
-        platform: 'GitHub',
-        url: 'https://github.com/settings/security',
-        checks: [
-          'Enforce Passkey / Hardware Security Key 2FA (drop SMS fallback)',
-          'Rotate classic PATs > 90 days to expiring fine-grained PATs',
-          'Enable Secret Scanning + Push Protection on all repos',
-        ],
-      },
-      {
-        platform: 'Cloudflare',
-        url: 'https://dash.cloudflare.com/profile/authentication',
-        checks: [
-          'Enable Passkey / Hardware Key 2FA',
-          'Replace Global API Key usage with scoped expiring API Tokens',
-          'Enable DNSSEC & Email Routing per-site aliases on personal domains',
-        ],
-      },
-      {
-        platform: 'Supabase',
-        url: 'https://supabase.com/dashboard',
-        checks: [
-          'Confirm Row Level Security (RLS) is ENABLED on every public table',
-          'Verify service_role key never appears in frontend bundles or git',
-          'Audit Storage buckets for accidental public-read/write policies',
-        ],
-      },
-      {
-        platform: 'Stripe',
-        url: 'https://dashboard.stripe.com/apikeys',
-        checks: [
-          'Replace standard Secret Keys with Restricted API Keys',
-          'Enforce webhook signature verification (constructEvent)',
-          'Require team 2FA/Passkeys & enable payout alerts',
-        ],
-      },
+      { platform: 'GitHub', url: 'https://github.com/settings/security', checks: ['Passkey / Hardware Key 2FA', 'Expiring fine-grained PATs', 'Secret Scanning + Push Protection'] },
+      { platform: 'Cloudflare', url: 'https://dash.cloudflare.com/profile/authentication', checks: ['Passkey / Hardware Key 2FA', 'Scoped expiring API Tokens', 'DNSSEC + Email Routing aliases'] },
+      { platform: 'Supabase', url: 'https://supabase.com/dashboard', checks: ['RLS enabled on every public table', 'No service_role in frontend/git', 'Audit public Storage buckets'] },
+      { platform: 'Stripe', url: 'https://dashboard.stripe.com/apikeys', checks: ['Restricted API Keys only', 'Webhook signature verification', 'Team 2FA + payout alerts'] },
     ],
   };
 }

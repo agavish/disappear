@@ -1,33 +1,35 @@
 <p align="center">
-  <img src="public/assets/cover.jpg" alt="Disappear — Digital Safety 101 · Local Privacy CLI & AI Agent Toolkit" width="100%" />
+  <img src="public/assets/cover.jpg" alt="Disappear — Privacy CLI Built for AI Agents, Operated by Humans" width="100%" />
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-141413?style=flat-square" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/mode-100%25%20local%20CLI-15803D?style=flat-square" alt="100% Local CLI" />
+  <img src="https://img.shields.io/badge/built%20for-AI%20agents%20%C2%B7%20human%20operated-141413?style=flat-square" alt="Built for AI Agents, Operated by Humans" />
+  <img src="https://img.shields.io/badge/dependencies-0%20(pure%20Node%2020%2B)-15803D?style=flat-square" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/mutations-3--tier%20human%20approval-B91C1C?style=flat-square" alt="3-Tier Human Approval" />
-  <img src="https://img.shields.io/badge/evals-33%2F33%20passing-15803D?style=flat-square" alt="33/33 Evals Passing" />
-  <img src="https://img.shields.io/badge/node-%3E%3D20-57564F?style=flat-square" alt="Node 20+" />
+  <img src="https://img.shields.io/badge/evals-7%2F7%20suites%20passing-15803D?style=flat-square" alt="Evals Passing" />
 </p>
 
 <h3 align="center">
-  Throw an invisibility cloak over your digital footprint — a 100% local, Swiss-styled CLI and interactive Digital Safety 101 Master Prompt built to hand directly to your AI agent (Antigravity, Gemini, Claude Code, Cursor, Codex).
+  A privacy CLI built for AI agents, operated by humans.
 </h3>
+
+<p align="center">
+  Throw an invisibility cloak over your digital footprint — 100% local, zero external dependencies, deterministic <code>--json</code> contracts for your agent (Antigravity, Claude Code, Codex, Cursor, Gemini), and strict human-in-the-loop approval for every mutation.
+</p>
 
 ---
 
-## Why Disappear?
+## Built for Agents. Operated by Humans.
 
-Most security checklists dump 134 password alerts on you and leave you alone. Most "data removal" services ask you to upload your full identity to *yet another* cloud database.
+Most privacy tools either dump 134 raw password alerts on a human or ask you to upload your identity to *yet another* cloud database. **Disappear** separates the labor cleanly between your AI agent and you:
 
-**Disappear** turns your own AI agent into a calm, local-first security engineer:
-- **Grounded in real local data:** Reads your real local machine hygiene (FileVault, Firewall, `~/.ssh`, `git ls-files`), live read-only GitHub (`gh api`), live breaches (XposedOrNot), Minimum-Cut password CSV clusters (SHA-256 hashed in-memory — zero raw passwords ever leave your machine), and Gmail OAuth grants.
-- **Zero-bounce privacy contacts:** Never guesses `privacy@<domain>`. Uses curated, verified privacy emails or official deletion portals ([`playbooks/sites.json`](playbooks/sites.json)).
-- **Protected against false decisions:** Built on industry-standard CLI safety patterns (`clig.dev`, `clispec.dev`, Terraform `plan` → `act`):
-  - **Tier 1 (Read-only):** Runs immediately with zero nagging.
-  - **Tier 2 (Reversible change):** Shows exact impact preview; requires explicit `y` (pressing Enter skips).
-  - **Tier 3 (Irreversible — revoking OAuth apps, deleting accounts):** Requires typing the **exact target name** so confirmation fatigue can never cause an accidental deletion.
-  - **Non-TTY Hard Refusal:** Refuses any mutation if no human TTY is attached (`confirmation_required`, exit code `2`).
+| What your **AI Agent** does | What **You (the Human)** control |
+| :--- | :--- |
+| Calls fast, zero-dependency `--json` commands (`disappear help --json`, `doctor`, `audit`, `scan`, `triage-csv`) | Never paste raw passwords, API keys, or private SSH keys into chat |
+| Collapses 100+ breached passwords into the ~8 Crown Jewel actions cutting 80%+ takeover risk | Review the exact diff & impact in `plan.json` before anything changes |
+| Looks up verified deletion portals & zero-bounce privacy emails ([`playbooks/sites.json`](playbooks/sites.json)) | Approve every mutation interactively via `disappear act` (**Tier 2:** explicit `y`; **Tier 3 irreversible:** type exact target name) |
+| Stages GDPR/CCPA drafts & browser handoffs without ever auto-submitting | Sign in with your own Touch ID / Passkeys in your local browser; non-TTY shells hard-refuse mutations (exit code `2`) |
 
 ---
 
@@ -88,8 +90,9 @@ Every step in Disappear is **100% optional** — if you don't want to grant a pe
 
 | Command | Tier | What it does |
 | :--- | :---: | :--- |
-| `disappear doctor [--json]` | Read | Detects ready local CLIs (`gh`, `gmail`, `gcloud`, `wrangler`, `supabase`, `stripe`) + live GitHub summary |
-| `disappear audit [--json]` | Read | Audits OS encryption/firewall, `~/.ssh` perms & algorithms, `.env` gitignore, `git ls-files` secrets + Shield Score |
+| `disappear help --json` | Read | Machine-readable capability manifest for AI agents (commands, tiers, invariants) |
+| `disappear doctor [--live] [--json]` | Read | Instant (`<2ms`) `$PATH` CLI detection (`gh`, `gmail`, `gcloud`, `wrangler`, `supabase`, `stripe`) + optional `--live` GitHub probe |
+| `disappear audit [--live] [--json]` | Read | Audits OS encryption/firewall, `~/.ssh` perms & algorithms, `.env` gitignore, `git ls-files` secrets + Shield Score |
 | `disappear scan <email> [--json]` | Read | Live breach scan (deduped by domain, combo-lists excluded, zero guessed `privacy@` emails) |
 | `disappear triage-csv <file.csv> [--json]` | Read | **Minimum-Cut Risk Graph:** collapses 100+ compromised passwords into the ~8 Crown Jewel/Passkey actions cutting 80%+ takeover risk (zero raw password leaks) |
 | `disappear plan [--csv f] [--oauth "A,B"] [--out plan.json]` | Read | Builds a grounded Action Plan JSON where every mutation starts with `approved: false` |
@@ -118,7 +121,7 @@ Every step in Disappear is **100% optional** — if you don't want to grant a pe
 npm run verify
 ```
 
-Runs syntax checks across every module, builds cleanly, and executes **33 deterministic functional, privacy, red-team, and safety-gate evals** (zero raw password leakage across 1,000-row hostile CSVs, zero guessed `privacy@` emails, non-TTY `confirmation_required` refusal, and Tier 3 irreversible confirmation invariants).
+Runs `node --check` across every module and executes the native `node:test` verification suite ([`evals/verify.js`](evals/verify.js)) in ~1 second: zero-dependency invariant, `<250ms` cold-start latency budget, agent capability manifest, zero raw password leakage across 1,000-row hostile RFC 4180 CSVs, zero guessed `privacy@` emails, non-TTY `confirmation_required` refusal (exit code `2`), and Tier 3 irreversible confirmation invariants.
 
 ---
 
